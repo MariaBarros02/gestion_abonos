@@ -157,3 +157,18 @@ request(path, 409, approval, operador)
 assert sql("SELECT estado FROM iglesia.integrante WHERE id=(SELECT id FROM iglesia.persona WHERE documento='menor-prueba')") == "activo"
 print("Mailpit: invitación, reenvío, TTL, consumo concurrente, recuperación y revocación verificados.")
 print("Menores: permisos, consentimiento, rechazo, corrección, activación y vista de retención verificados.")
+
+target, _, _ = request("/tecnico/pastoral", 200, cookie=tecnico)
+action = {"id": target["id"], "accion": "recuperar", "motivo": "Recuperación ficticia", "idioma": "en"}
+request("/tecnico/pastoral", 403, action, operador)
+request("/tecnico/pastoral", 200, action, tecnico)
+request("/auth/sesion", 401, cookie=pastoral)
+recovery, language, _ = expect_token("pastoral@example.test", "/activar-cuenta")
+assert language == "en"
+request("/auth/token/activar", 204, {"token": recovery, "clave": NEW_PASSWORD})
+pastoral = login("pastoral@example.test", NEW_PASSWORD)
+request("/tecnico/instancia", 403, cookie=pastoral)
+request("/admin/auditoria", 403, cookie=tecnico)
+events, _, _ = request("/admin/auditoria", 200, cookie=pastoral)
+assert any(event["accion"] == "recuperar_pastoral" for event in events["items"])
+print("Recuperación del último Pastoral desde la cuenta técnica verificada con Mailpit.")

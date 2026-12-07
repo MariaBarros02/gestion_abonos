@@ -35,12 +35,13 @@
 .site-header {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
+  border-top: 3px solid var(--green);
 }
 
 .site-header a:hover { text-decoration: underline; }
 .site-header nav { font-size: 0.9rem; font-weight: 600; }
 .brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 700; }
-.brand img { border-radius: 0.55rem; }
+.brand img { border-radius: 0.55rem; width: 36px; height: 36px; object-fit: contain; }
 
 .hero {
   background: radial-gradient(ellipse at 95% 10%, #2a5e4f 0%, transparent 55%), var(--green);
@@ -139,3 +140,28 @@
 .button-primary { background: var(--green); color: white; cursor: pointer; }
 .button-primary:disabled { opacity: 0.6; cursor: default; }
 .access-panel-wide { max-width: 54rem; }
+
+.admin-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .75rem;
+}
+
+.admin-navigation button {
+  min-height: 44px;
+  border-radius: .65rem;
+  padding: .55rem .9rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.admin-navigation button[aria-pressed="true"] {
+  color: white;
+  background: var(--green);
+}
+
+.admin-navigation button:disabled { opacity: .65; cursor: wait; }
+.status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; }
+.status-grid dt { font-weight: 650; }

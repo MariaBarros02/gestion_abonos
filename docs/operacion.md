@@ -25,6 +25,9 @@ La referencia es Hostinger KVM 2 en Estados Unidos, Ubuntu 24.04 y una instalaci
 
 ## Respaldos y restauración
 
+El trabajo de respaldo registra el resultado, el inicio y el fin en PostgreSQL cuando el servicio está disponible. La pestaña **Respaldos** de la cuenta técnica muestra esos resultados y permite registrar un ensayo de restauración ejecutado en el entorno aislado. Los registros del planificador siguen disponibles para diagnosticar fallos que coincidan con una caída de PostgreSQL.
+
+
 El host autorizado necesita age, rclone, Bash, Docker Compose y Python 3.12+. Configura un bucket privado en Backblaze B2 US East, `BACKUP_REMOTE=remoto:bucket/prefijo` y `BACKUP_AGE_PUBLIC_KEY`. La credencial de respaldo escribe y lee para comprobar SHA-256 y tamaño. La recuperación usa una credencial de lectura separada. Para rotar, configura `BACKUP_RETENTION_RCLONE_CONFIG` con permisos compatibles con Object Lock. El respaldo conserva hasta 7 diarios y 4 semanales cuando esa rotación está configurada y permitida por el proveedor.
 
 ```bash

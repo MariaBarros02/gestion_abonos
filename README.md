@@ -1,6 +1,6 @@
 # Gestión de abonos
 
-Aplicación web para la gestión de una iglesia, con un portal público y una base PWA. El desarrollo actual incluye consulta pública, interfaz ES/EN, inicio y cierre de sesión administrativa, publicación pastoral, auditoría de esas operaciones y versiones de la política de privacidad.
+Aplicación web para la gestión de una iglesia, con un portal público y una base PWA. El desarrollo incluye portal público, interfaz ES/EN, administración de cuentas, perfiles Pastoral y Técnico, integrantes, consentimiento, y códigos de autorregistro. La matriz de trazabilidad muestra los módulos pendientes.
 
 ## Arranque local
 
@@ -79,11 +79,37 @@ En Windows, usa `py -3 scripts/crear-cuenta-inicial.py` para Pastoral o el sigui
 py -3 .\scripts\crear-cuenta-inicial.py --rol tecnico
 ```
 
-En el portal, abre **Acceso administrativo** e inicia sesión con el correo y la contraseña que configuraste. La cuenta pastoral puede administrar la publicación de eventos y recaudos existentes, publicar políticas de privacidad y consultar el historial de auditoría. La administración de cuentas admite invitar y reenviar a una persona ya registrada. La recuperación está disponible desde el acceso administrativo. Configura Mailpit para desarrollo o Brevo para el envío real. La sesión administrativa dura hasta ocho horas o hasta su revocación. La excepción HTTP para la cookie se limita a localhost y otras direcciones de loopback.
+En el portal, abre **Acceso administrativo** en `http://localhost:3000/?view=admin` e inicia sesión con la cuenta existente.
+
+- **Técnico** abre **Administración técnica**. Allí configura país, moneda, zona horaria, formato y tipos documentales. También comprueba el estado básico del servicio, recupera el acceso del último Pastoral, revisa respaldos y registra resultados de ensayos.
+- **Pastoral** administra cuentas, institución, catálogos, privacidad, publicaciones, auditoría y códigos. Para iniciar el registro manual de adultos, publica primero la política de privacidad y verifica los tipos documentales con el Técnico.
+- **Operador** mantiene los integrantes y tramita las solicitudes de autorización de menores. La reactivación, el retiro de consentimiento y la exportación de integrantes corresponden a Pastoral.
+
+La sesión administrativa dura hasta ocho horas o hasta su revocación. La excepción HTTP para la cookie se limita a localhost y otras direcciones de loopback. El acceso por enlace a recuperación e invitaciones usa Mailpit en desarrollo o Brevo en la instalación desplegada. El autorregistro requiere una política vigente y las claves de Turnstile del entorno. Configura `APP_BASE_URL` con la dirección desde la que se abrirán los enlaces generados.
+
+Para actualizar una copia existente en Windows, ejecuta en PowerShell:
+
+```powershell
+git pull --ff-only origin main
+docker compose up -d --build --wait
+Invoke-RestMethod http://localhost:3000/api/ready
+```
+
+Compose utiliza el archivo `.env` y el volumen PostgreSQL de la instalación existente. El contenedor `migrate` debe quedar en estado `Exited (0)` al completar las migraciones.
 
 ## Idioma y formatos
 
 El selector **Español / English** traduce la interfaz, incluyendo el portal, las pantallas administrativas y la PWA. Se puede abrir directamente con `/?lang=en`. El navegador guarda solo el idioma seleccionado. Los nombres, descripciones, horarios y textos institucionales se muestran como fueron publicados. Las fechas usan la zona horaria y los precios usan la moneda configuradas en la instancia.
+
+## Rutas de administración
+
+| Área | Archivos principales |
+| --- | --- |
+| Técnica | `backend/app/technical.py`, `backend/app/catalogs.py`, `frontend/src/TechnicalPanel.vue`, `frontend/src/CatalogManager.vue`, `database/migrations/009-administracion-tecnica.sql` |
+| Institución | `backend/app/institution.py`, `backend/app/portal.py`, `frontend/src/InstitutionSettings.vue`, `database/migrations/010-configuracion-institucional.sql` |
+| Usuarios | `backend/app/account_lifecycle.py`, `frontend/src/AccountManagement.vue`, `database/migrations/011-gestion-usuarios.sql` |
+| Integrantes | `backend/app/members.py`, `frontend/src/MembersPanel.vue`, `database/migrations/012-integrantes.sql` |
+| Códigos y autorregistro | `backend/app/codes.py`, `backend/app/self_registration.py`, `frontend/src/CodesPanel.vue`, `frontend/src/SelfRegistration.vue`, `database/migrations/013-codigos.sql`, `database/migrations/014-autorregistro.sql` |
 
 ## Pruebas
 
@@ -99,6 +125,13 @@ Para ejecutar la suite detrás de un proxy con CA adicional, exporta `ABONOS_BUI
 
 En Chromium, abre el portal, comprueba el manifiesto y que el service worker esté activado en **Application**, y recarga la raíz con la red en modo **Offline**. Debe aparecer la pantalla «Sin conexión». El navegador solo almacena esa pantalla y su CSS. Para una instalación fuera de `localhost`, sirve el portal mediante HTTPS.
 
+Para incluir el acceso técnico, ES/EN y los códigos QR en las pruebas de navegador, desde Bash con Node.js:
+
+```bash
+(cd tests/browser && npm ci && npx playwright install chromium)
+ABONOS_BROWSER_FIXTURES=1 ./scripts/smoke-test.sh
+```
+
 ## Arquitectura y etapas
 
 ```mermaid
@@ -111,8 +144,8 @@ flowchart LR
 FastAPI se organiza como monolito modular. La red `web` conecta Nginx y FastAPI. La red privada `data` conecta FastAPI y PostgreSQL. Solo se publica Nginx y, por defecto, en la interfaz de loopback. El proceso del API usa un rol SQL con lectura sobre vistas públicas y ejecución de rutinas que validan sesión y permisos. El proceso de migración aplica el esquema con una credencial independiente.
 
 1. **Entregada:** infraestructura local, esquema inicial, portal de consulta, base ES/EN y pruebas de integración.
-2. **Identidad y publicación:** sesión administrativa, publicación pastoral, auditoría de esas operaciones y versión de políticas disponibles. Pendientes invitaciones, recuperación, gestión de usuarios y configuración institucional.
-3. **Integrantes y eventos:** consentimiento, menores, códigos, inscripción y reservas. Incorporar pruebas de elegibilidad, vigencia y concurrencia.
+2. **Identidad y publicación:** sesión administrativa, publicación pastoral, auditoría de esas operaciones y versión de políticas disponibles. Incluye invitaciones, recuperación, gestión pastoral de usuarios, configuración institucional y el menú técnico. La entrega de correo real se verifica en el entorno de operación.
+3. **Integrantes y eventos:** el registro manual y público, la autorización de menores y los códigos están disponibles con los controles descritos. Quedan la edición de eventos, las inscripciones, los cupos y las reservas.
 4. **Recaudos y abonos:** compromisos, precios, ajustes, importaciones, reportes y portal del integrante. Añadir pruebas de idempotencia, integridad financiera y privacidad.
 5. **Operación:** despliegue HTTPS, respaldos y restauración, observabilidad, accesibilidad y pruebas de carga.
 

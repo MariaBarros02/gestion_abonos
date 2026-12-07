@@ -45,7 +45,18 @@ SQL
 
 test_hash="$(compose exec -T backend python -c "from app.passwords import hash_password; print(hash_password('clave-unicamente-de-prueba'))")"
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -v prueba_hash="$test_hash" -U postgres -d abonos < tests/admin-fixtures.sql
+if [[ "${ABONOS_BROWSER_FIXTURES:-0}" == 1 ]]; then
+  (cd tests/browser && BASE_URL="$base_url" npm exec --no -- playwright test tecnico.spec.js --workers=1)
+fi
 python3 tests/admin-http.py "$base_url" "$project"
+compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos <<'SQL'
+INSERT INTO iglesia.codigo(evento_id, hash_codigo, inicio, fin, limite, creador_id)
+SELECT CASE WHEN token = 'C' THEN (SELECT min(id) FROM iglesia.evento) END,
+       encode(sha256(convert_to(repeat(token, 32), 'UTF8')), 'hex'), now() - interval '1 minute',
+       now() + interval '1 hour', 1, (SELECT id FROM iglesia.usuario WHERE rol = 'pastoral')
+FROM (VALUES ('A'), ('B'), ('C'), ('D')) AS tokens(token);
+SQL
+compose exec -T backend python - < tests/autorregistro.py
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/integridad-inscripciones.sql
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/fecha-recepcion.sql
 

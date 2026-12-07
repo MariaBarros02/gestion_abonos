@@ -4,17 +4,20 @@ import { computed, onMounted, reactive, ref, watchEffect } from 'vue'
 import AccountLink from './AccountLink.vue'
 import AdminAccess from './AdminAccess.vue'
 import PrivacyPolicy from './PrivacyPolicy.vue'
+import SelfRegistration from './SelfRegistration.vue'
 import { language, regionalFormats, t } from './i18n.js'
 
 const view = new URLSearchParams(location.search).get('view')
 const isAdmin = view === 'admin'
 const isPrivacy = view === 'privacy'
+const isRegistration = view === 'registro'
 const tokenPurpose = location.pathname === '/activar-cuenta' ? 'activar'
   : location.pathname === '/restablecer-contrasena' ? 'recuperar' : null
 const portalUrl = computed(() => `/?lang=${language.value}`)
 const adminUrl = computed(() => `/?view=admin&lang=${language.value}`)
 const privacyUrl = computed(() => `/?view=privacy&lang=${language.value}`)
 const iglesia = ref(null)
+const logoVersion = ref(0)
 const cargaIglesia = ref('cargando')
 const secciones = reactive([
   { ruta: 'eventos', titulo: 'upcoming', vacio: 'noEvents' },
@@ -24,7 +27,7 @@ const secciones = reactive([
 const nombre = computed(() => iglesia.value?.nombre || t('portal'))
 const { dateTime, currency } = regionalFormats(iglesia)
 watchEffect(() => {
-  const title = isAdmin ? t('admin') : isPrivacy ? t('privacy') : tokenPurpose ? t(tokenPurpose === 'activar' ? 'activateAccount' : 'resetPassword') : ''
+  const title = isAdmin ? t('admin') : isPrivacy ? t('privacy') : isRegistration ? t('selfRegistration') : tokenPurpose ? t(tokenPurpose === 'activar' ? 'activateAccount' : 'resetPassword') : ''
   document.title = title ? `${title} · ${nombre.value}` : nombre.value
 })
 
@@ -41,6 +44,7 @@ async function cargarIglesia() {
   try {
     iglesia.value = await consultar('iglesia')
     cargaIglesia.value = 'lista'
+    logoVersion.value += 1
   } catch {
     cargaIglesia.value = 'error'
   }
@@ -63,24 +67,25 @@ async function cargarSeccion(seccion) {
 
 onMounted(() => {
   void cargarIglesia()
-  if (!isAdmin && !isPrivacy && !tokenPurpose) secciones.forEach((seccion) => void cargarSeccion(seccion))
+  if (!isAdmin && !isPrivacy && !isRegistration && !tokenPurpose) secciones.forEach((seccion) => void cargarSeccion(seccion))
 })
 </script>
 
 <template>
   <a class="skip-link" href="#contenido">{{ t('skip') }}</a>
-  <header class="site-header">
+  <header class="site-header" :style="{ borderBlockStartColor: iglesia?.color_principal, borderBlockEndColor: iglesia?.color_secundario }">
     <div class="page-width flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-4">
       <a class="brand" :href="portalUrl">
-        <img src="/icon-192.png" alt="" width="36" height="36">
+        <img :src="iglesia?.logo_url ? `${iglesia.logo_url}?v=${logoVersion}` : '/icon-192.png'" alt="" width="36" height="36">
         <span>{{ nombre }}</span>
       </a>
       <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
         <nav :aria-label="t('navigation')" class="flex flex-wrap gap-x-5 gap-y-2">
-          <template v-if="!isAdmin && !isPrivacy && !tokenPurpose">
+          <template v-if="!isAdmin && !isPrivacy && !isRegistration && !tokenPurpose">
             <a href="#eventos">{{ t('eventsNav') }}</a>
             <a href="#recaudos">{{ t('campaigns') }}</a>
             <a href="#contacto">{{ t('contact') }}</a>
+            <a :href="`/?view=registro&lang=${language}`">{{ t('selfRegistration') }}</a>
             <a :href="adminUrl">{{ t('admin') }}</a>
           </template>
           <a v-else :href="portalUrl">{{ t('publicPortal') }}</a>
@@ -94,8 +99,9 @@ onMounted(() => {
   </header>
 
   <AccountLink v-if="tokenPurpose" :purpose="tokenPurpose" :admin-url="adminUrl" />
-  <AdminAccess v-else-if="isAdmin" :date-time="dateTime" />
+  <AdminAccess v-else-if="isAdmin" :date-time="dateTime" @institution-changed="cargarIglesia" />
   <PrivacyPolicy v-else-if="isPrivacy" :date-time="dateTime" />
+  <SelfRegistration v-else-if="isRegistration" :privacy-url="privacyUrl" />
   <main v-else id="contenido" tabindex="-1">
     <section class="hero">
       <div class="page-width hero-content">

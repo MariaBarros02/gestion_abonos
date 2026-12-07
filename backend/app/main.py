@@ -12,9 +12,15 @@ from pydantic import BaseModel
 from app.account_lifecycle import router as accounts_router
 from app.administration import router as admin_router
 from app.auth import router as auth_router
+from app.catalogs import router as catalogs_router
+from app.codes import router as codes_router
+from app.institution import router as institution_router
+from app.members import router as members_router
 from app.minors import router as minors_router
 from app.portal import router as portal_router
+from app.self_registration import router as registration_router
 from app.settings import Settings
+from app.technical import router as technical_router
 
 
 logger = logging.getLogger(__name__)
@@ -56,6 +62,12 @@ app.include_router(auth_router)
 app.include_router(admin_router)
 app.include_router(accounts_router)
 app.include_router(minors_router)
+app.include_router(catalogs_router)
+app.include_router(technical_router)
+app.include_router(institution_router)
+app.include_router(members_router)
+app.include_router(codes_router)
+app.include_router(registration_router)
 
 
 @app.middleware("http")

@@ -13,9 +13,31 @@ mkdir -p -- "$work"
 exec 9>"$work/respaldo.lock"
 flock -n 9
 stage="$(mktemp -d "$work/generacion.XXXXXX")"
-trap 'rm -rf -- "$stage"' EXIT
-mkdir -- "$stage/payload"
 started="$(date -u +%s)"
+backup_type=diario
+if [[ "$kind" == weekly ]]; then backup_type=semanal; fi
+verified_hash=
+verified_size=
+record_result() {
+  local code=$?
+  local result=fallo
+  if (( code == 0 )); then result=exito; fi
+  if ! docker compose exec -T -u postgres db psql -X -q -v ON_ERROR_STOP=1 -U postgres -d abonos \
+      -v inicio="$started" -v tipo="$backup_type" -v resultado="$result" \
+      -v checksum="$verified_hash" -v bytes="$verified_size" <<'SQL'
+INSERT INTO iglesia.respaldo(tipo, inicio, fin, resultado, checksum, bytes)
+VALUES (:'tipo', to_timestamp(:'inicio'::bigint), clock_timestamp(), :'resultado',
+        nullif(:'checksum', ''), nullif(:'bytes', '')::bigint);
+SQL
+  then
+    echo "No se pudo registrar la ejecución del respaldo en PostgreSQL." >&2
+    if (( code == 0 )); then code=1; fi
+  fi
+  rm -rf -- "$stage"
+  exit "$code"
+}
+trap record_result EXIT
+mkdir -- "$stage/payload"
 
 docker compose exec -T -u postgres db pg_dump -Fc -U postgres -d abonos > "$stage/payload/postgresql.dump"
 version="$(git rev-parse HEAD)"
@@ -68,6 +90,8 @@ if [[ "$uploaded" != "$local_hash $local_size" ]]; then
 fi
 printf '{"sha256":"%s","bytes":%s,"fecha":"%s"}\n' "$local_hash" "$local_size" "$date_utc" > "$stage/verified.json"
 rclone copyto --immutable "$stage/verified.json" "$destination.verified.json"
+verified_hash="$local_hash"
+verified_size="$local_size"
 printf 'Respaldo verificado tipo=%s bytes=%s sha256=%s duración_s=%s objeto=%s\n' \
   "$kind" "$local_size" "$local_hash" "$(( $(date -u +%s) - started ))" "$name"
 

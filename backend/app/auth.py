@@ -60,6 +60,13 @@ def current_session(request: Request) -> Sesion:
     raise HTTPException(401, detail="sesion_requerida")
 
 
+def require_roles(request: Request, *roles: str) -> Sesion:
+    session = current_session(request)
+    if session.usuario.rol not in roles:
+        raise HTTPException(403, detail="rol_no_permitido")
+    return session
+
+
 @router.post("/login", status_code=204)
 def login(data: Login, request: Request, response: Response):
     require_same_origin(request)

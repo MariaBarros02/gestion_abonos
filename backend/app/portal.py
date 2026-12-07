@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Annotated
 
 import psycopg
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from psycopg.rows import dict_row
 from pydantic import AwareDatetime, BaseModel
 
@@ -19,6 +19,9 @@ class Iglesia(BaseModel):
     correo: str | None
     telefono: str | None
     horarios: list[str]
+    logo_url: str | None
+    color_principal: str | None
+    color_secundario: str | None
 
 
 class Publicacion(BaseModel):
@@ -54,9 +57,18 @@ Offset = Annotated[int, Query(ge=0, le=10_000)]
 def iglesia(request: Request):
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
         return connection.execute(
-            "SELECT nombre, zona_horaria, locale, direccion, correo, telefono, horarios, moneda "
-            "FROM portal.iglesia"
+            "SELECT nombre, zona_horaria, locale, direccion, correo, telefono, horarios, moneda, logo_url, color_principal, color_secundario "
+            "FROM portal.iglesia LEFT JOIN portal.marca ON true"
         ).fetchone()
+
+
+@router.get("/logo", response_class=Response)
+def logo(request: Request):
+    with psycopg.connect(**request.app.state.database) as connection:
+        image = connection.execute("SELECT contenido, mime FROM portal.logo").fetchone()
+    if image is None:
+        raise HTTPException(404)
+    return Response(content=image[0], media_type=image[1], headers={"X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/eventos", response_model=Pagina[Evento])

@@ -2,8 +2,12 @@
 import { onMounted, ref } from 'vue'
 
 import MinorAuthorization from './MinorAuthorization.vue'
+import MembersPanel from './MembersPanel.vue'
 import PastoralPanel from './PastoralPanel.vue'
+import TechnicalPanel from './TechnicalPanel.vue'
 import { language, t } from './i18n.js'
+
+const emit = defineEmits(['institution-changed'])
 
 defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
 
@@ -119,7 +123,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main id="contenido" class="page-width access-panel" :class="{ 'access-panel-wide': session && session.rol !== 'tecnico' }" tabindex="-1">
+  <main id="contenido" class="page-width access-panel" :class="{ 'access-panel-wide': session }" tabindex="-1">
     <h1>{{ t('admin') }}</h1>
     <div class="info-panel access-card">
       <p v-if="changeComplete" role="status" class="mb-3">{{ t('passwordSaved') }}</p>
@@ -163,8 +167,12 @@ onMounted(async () => {
         </button>
       </form>
     </div>
+    <MembersPanel v-if="session && session.rol !== 'tecnico'" :pastoral="session.rol === 'pastoral'" @session-ended="session = null" />
     <MinorAuthorization v-if="session && session.rol !== 'tecnico'" :date-time="dateTime"
       :can-review-retention="session.rol === 'pastoral'" @session-ended="session = null" />
-    <PastoralPanel v-if="session?.rol === 'pastoral'" :date-time="dateTime" @session-ended="session = null" />
+    <TechnicalPanel v-if="session?.rol === 'tecnico'" :date-time="dateTime" @session-ended="session = null"
+      @institution-changed="emit('institution-changed')" />
+    <PastoralPanel v-if="session?.rol === 'pastoral'" :date-time="dateTime" @session-ended="session = null"
+      @institution-changed="emit('institution-changed')" />
   </main>
 </template>

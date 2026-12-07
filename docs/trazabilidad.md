@@ -9,7 +9,7 @@ Los actores se muestran en orden Pastoral, Operador, Técnico, Integrante y Púb
 ## Dependencias para completar y liberar el sistema
 
 - Verificar dominio y remitente de Brevo y comprobar entrega real en QA con URL HTTPS.
-- Configurar credenciales y hosts de Turnstile fuera del repositorio. Debe integrarse en autorregistro, autoinscripción y consulta propia. La evaluación de privacidad y seguridad es un requisito para habilitar la consulta pública de integrantes.
+- Configurar credenciales y hosts de Turnstile fuera del repositorio. Autorregistro usa Turnstile. Queda integrarlo en autoinscripción y consulta propia. La evaluación de privacidad y seguridad es un requisito para habilitar la consulta pública de integrantes.
 - Confirmar con el responsable jurídico el procedimiento de autorización de menores y la política de retiro y retención. El catálogo deja esa validación abierta.
 - Implementar la reconstrucción financiera para fecha sola con las reglas RN-FH de P126–P127.
 - Contar con el VPS, destino de copias cifradas, clave de recuperación y perfil de red o carga para probar HTTPS, restauración, RPO/RTO y rendimiento.
@@ -43,8 +43,8 @@ El cálculo de cupos y precios es automático cuando una operación autorizada l
 | --- | --- | --- | --- | --- | --- |
 | RF-003 · HU-RF-003 | Iniciar y cerrar sesión | RN-003 | S/S/S/N/N | Verificado | Acceso para cuentas activas, cookie HttpOnly, revocación al salir y al suspender. Consola de aprovisionamiento para la primera cuenta. |
 | RF-004 · HU-RF-004 | Activar y recuperar cuenta | RN-004 | S/S/S/N/N | Parcial | Invitación, reenvío, restablecimiento y cambio autenticado verificados. Entrega comprobada con Mailpit. Falta verificación real con Brevo. |
-| RF-005 · HU-RF-005 | Gestionar usuarios | RN-005 | S/N/N/N/N | Parcial | Alta pastoral vinculada a una persona registrada, listado e invitación verificados. Faltan búsqueda, edición, estados y exportación. |
-| RF-006 · HU-RF-006 | Recuperar acceso pastoral | RN-006 | N/N/S/N/N | Pendiente | Recuperación técnica del último pastoral y desactivación auditada; probar que el técnico no adquiere permisos de negocio. |
+| RF-005 · HU-RF-005 | Gestionar usuarios | RN-005 | S/N/N/N/N | Verificado | Alta e invitación, búsqueda, edición, suspensión, reactivación, desactivación y exportación CSV Pastoral. El último Pastoral activo requiere la operación técnica. |
+| RF-006 · HU-RF-006 | Recuperar acceso pastoral | RN-006 | N/N/S/N/N | Verificado localmente | Menú y API exclusivos del Técnico. Recuperación con enlace de un uso, revocación de credenciales/sesiones y desactivación justificada. Prueba con Mailpit. |
 
 ### Integrantes
 
@@ -52,16 +52,16 @@ El cálculo de cupos y precios es automático cuando una operación autorizada l
 
 | Requisito e historia | Operación | Reglas | Matriz | Estado | Evidencia o criterio pendiente |
 | --- | --- | --- | --- | --- | --- |
-| RF-007 · HU-RF-007 | Registrar integrante manualmente | RN-007 | S/S/N/N/N | Pendiente | Alta manual exige tipo y documento textual único global, preserva ceros y admite documentos extranjeros y menores. Probar duplicados entre tipos. |
-| RF-008 · HU-RF-008 | Editar y consultar integrantes | RN-008 | S/S/N/N/N | Pendiente | Edición y ficha con datos obligatorios, contacto e ingreso opcionales y fecha de registro automática; edad derivada y género NR. |
-| RF-009 · HU-RF-009 | Buscar y filtrar integrantes | RN-009 | S/S/N/N/N | Pendiente | Consulta combinada por nombre, documento, edad, mes, género y ministerio; validar filtros y paginación. |
-| RF-010 · HU-RF-010 | Cambiar estado y archivar | RN-010 | S/C/N/N/N | Pendiente | Transiciones y baja lógica según rol; probar que un operador no puede reactivar y que un menor pendiente no se activa por edición general. |
-| RF-011 · HU-RF-011 | Exportar integrantes | RN-011 | S/N/N/N/N | Pendiente | Excel de integrantes con selección de columnas y filtros; solo pastoral y sin datos de representantes ni consentimientos. |
-| RF-012 · HU-RF-012 | Registrar consentimiento | RN-012 | S/S/N/N/N | Parcial | Solicitudes de menores con declaración, representante y política correspondiente verificados. Pendiente alcance completo de consentimiento y retiro. |
-| RF-013 · HU-RF-013 | Autorregistrarse | RN-013 | N/N/N/N/C | Pendiente | Autorregistro con CAPTCHA, código y consentimiento atómicos; adulto activo y menor pendiente; no reactivar al duplicado. |
-| RF-014 · HU-RF-014 | Seleccionar ministerios | RN-014 | S/S/N/C/C | Pendiente | Seleccionar, mantener y corregir varios ministerios activos; ningún ministerio concede privilegios. |
+| RF-007 · HU-RF-007 | Registrar integrante manualmente | RN-007 | S/S/N/N/N | Verificado | Alta manual de adultos con política vigente y documento textual único. Los menores usan la solicitud de autorización y la validación presencial. |
+| RF-008 · HU-RF-008 | Editar y consultar integrantes | RN-008 | S/S/N/N/N | Verificado | Consulta y edición administrativa de datos, texto de documento, contacto e ingreso opcionales. El registro se establece automáticamente. |
+| RF-009 · HU-RF-009 | Buscar y filtrar integrantes | RN-009 | S/S/N/N/N | Verificado | Filtros combinados por nombre/documento, edad derivada, mes, género, estado y ministerio. |
+| RF-010 · HU-RF-010 | Cambiar estado y archivar | RN-010 | S/C/N/N/N | Verificado | Baja lógica y revocación de sesión. Reactivación solo Pastoral. El alta de menores pendientes exige la validación específica. |
+| RF-011 · HU-RF-011 | Exportar integrantes | RN-011 | S/N/N/N/N | Verificado | XLSX de integrantes con filtros y columnas seleccionables. Pastoral exclusivo. Omite solicitudes pendientes, registros restringidos y datos de representantes. Exporta documentos como texto. |
+| RF-012 · HU-RF-012 | Registrar consentimiento | RN-012 | S/S/N/N/N | Parcial | Consentimiento de adultos y solicitud de menores vinculados a versión, fecha y medio. El tramo presencial registra al responsable. La ejecución de la retención requiere aprobación jurídica. |
+| RF-013 · HU-RF-013 | Autorregistrarse | RN-013 | N/N/N/N/C | Verificado localmente | Autorregistro con política y validación de código atómicas. CAPTCHA simulado en la prueba integral; adultos activos, menores pendientes y prueba concurrente por el último uso. Falta verificar Turnstile en el dominio real. |
+| RF-014 · HU-RF-014 | Seleccionar ministerios | RN-014 | S/S/N/C/C | Verificado | Selección múltiple de ministerios activos en autorregistro y mantenimiento por el personal autorizado. Los ministerios no conceden permisos. |
 | RF-060 · HU-RF-060 | Validar autorización de menor | RN-012, RN-013 | S/S/N/N/N | Parcial | Corrección, rechazo justificado y activación presencial probados con datos ficticios. Habilitación en producción sujeta a aprobación jurídica. |
-| RF-062 · HU-RF-062 | Gestionar retiro de consentimiento | RN-012 | S/N/N/N/N | Pendiente | Rechazar nuevo tratamiento tras retiro, revocar acceso y aplicar política de retención jurídicamente validada. |
+| RF-062 · HU-RF-062 | Gestionar retiro de consentimiento | RN-012 | S/N/N/N/N | Parcial | Pastoral registra el retiro, restringe el acceso al integrante y revoca sus sesiones. La eliminación o anonimización según plazos requiere aprobación jurídica. |
 
 ### Códigos
 
@@ -69,9 +69,9 @@ El cálculo de cupos y precios es automático cuando una operación autorizada l
 
 | Requisito e historia | Operación | Reglas | Matriz | Estado | Evidencia o criterio pendiente |
 | --- | --- | --- | --- | --- | --- |
-| RF-015 · HU-RF-015 | Generar códigos de autorregistro | RN-015 | S/N/N/N/N | Pendiente | Códigos de autorregistro reutilizables con vigencia y límite opcional; consumir uso solo al confirmar registro. |
-| RF-016 · HU-RF-016 | Generar códigos de evento | RN-016 | S/N/N/N/N | Pendiente | Códigos simultáneos vinculados a un evento con ventanas independientes; un código de otro evento debe fallar. |
-| RF-017 · HU-RF-017 | Compartir y desactivar códigos | RN-017 | S/N/N/N/N | Pendiente | Código, enlace, QR y revocación; proteger el código en almacenamiento/logs y conservar inscripciones previas. |
+| RF-015 · HU-RF-015 | Generar códigos de autorregistro | RN-015 | S/N/N/N/N | Verificado | Pastoral emite códigos reutilizables, ventanas independientes y límite de uso opcional. Se consume un uso al confirmar el autorregistro correctamente. |
+| RF-016 · HU-RF-016 | Generar códigos de evento | RN-016 | S/N/N/N/N | Parcial | Pastoral puede emitir varios códigos vinculados a eventos existentes. La autoinscripción de eventos sigue pendiente. |
+| RF-017 · HU-RF-017 | Compartir y desactivar códigos | RN-017 | S/N/N/N/N | Parcial | Revocación auditada y código original solo al crearlo. Enlace y QR de autorregistro. Quedan el enlace y el QR de autoinscripción de eventos. |
 
 ### Eventos
 
@@ -169,7 +169,7 @@ El cálculo de cupos y precios es automático cuando una operación autorizada l
 
 | Requisito e historia | Operación | Reglas | Matriz | Estado | Evidencia o criterio pendiente |
 | --- | --- | --- | --- | --- | --- |
-| RF-056 · HU-RF-056 | Configurar institución | RN-056 | S/N/N/N/N | Parcial | Versionado pastoral de políticas disponible. Falta editar institución, marca y catálogos. |
+| RF-056 · HU-RF-056 | Configurar institución | RN-056 | S/N/N/N/N | Verificado | Pastoral administra sede, contacto, horarios, logotipo, colores, ministerios, categorías, medios de pago y versiones de privacidad. Los cambios de marca se reflejan en el portal. |
 | RF-061 · HU-RF-061 | Versionar política de privacidad | RN-056, RN-012 | S/N/N/N/N | Verificado | Pastoral publica versiones inmutables y consulta el historial; el portal expone la vigente. Las versiones anteriores permanecen referenciables. |
 
 ### Operación técnica transversal
@@ -178,9 +178,9 @@ El cálculo de cupos y precios es automático cuando una operación autorizada l
 
 | Requisito e historia | Operación | Reglas | Matriz | Estado | Evidencia o criterio pendiente |
 | --- | --- | --- | --- | --- | --- |
-| RF-057 · HU-RF-057 | Configurar instancia | RN-057 | N/N/S/N/N | Parcial | Persisten moneda, zona, país y formatos por instancia; falta interfaz técnica y mantenimiento de tipos documentales y validaciones. |
-| RF-058 · HU-RF-058 | Operar infraestructura | RN-058 | N/N/S/N/N | Parcial | Compose, Nginx, Vue PWA, FastAPI y PostgreSQL verificados localmente; falta validar despliegue HTTPS y operación en VPS. |
-| RF-059 · HU-RF-059 | Respaldar y restaurar | RN-059 | N/N/S/N/N | Parcial | Respaldo cifrado, transferencia de prueba y restauración técnica aislada comprobados. Quedan entorno B2, ensayo mensual completo y mediciones reales. |
+| RF-057 · HU-RF-057 | Configurar instancia | RN-057 | N/N/S/N/N | Verificado localmente | Menú ES/EN y API técnica para país, moneda, zona horaria, formato y tipos de documento. Protecciones frente a cambios que afectarían datos financieros históricos. |
+| RF-058 · HU-RF-058 | Operar infraestructura | RN-058 | N/N/S/N/N | Parcial | Estado de servicio y de configuración en el menú. Compose, Nginx, Vue PWA, FastAPI y PostgreSQL comprobados localmente. Falta verificar el VPS y su HTTPS efectivo. |
+| RF-059 · HU-RF-059 | Respaldar y restaurar | RN-059 | N/N/S/N/N | Parcial | Historial de respaldos y registro de ensayos técnicos, automatización de copia cifrada y verificación aislada. Pendientes destino B2 real y mediciones de RPO/RTO mensuales. |
 
 ### Transversal
 
@@ -188,7 +188,7 @@ El cálculo de cupos y precios es automático cuando una operación autorizada l
 
 | Requisito e historia | Operación | Reglas | Matriz | Estado | Evidencia o criterio pendiente |
 | --- | --- | --- | --- | --- | --- |
-| RNF-001 · HU-RNF-001 | Seguridad y privacidad | SEG-01 | Transversal | Parcial | Permisos, cookies, CSRF y contratos de Siteverify probados. Pendientes integración de CAPTCHA en recorridos públicos, sesión pública y comprobación HTTPS y privacidad. |
+| RNF-001 · HU-RNF-001 | Seguridad y privacidad | SEG-01 | Transversal | Parcial | Permisos, cookies, CSRF y contratos de Siteverify probados. Autorregistro integrado con CAPTCHA. Quedan autoinscripción, sesión de consulta propia, HTTPS y comprobación en el dominio final. |
 | RNF-002 · HU-RNF-002 | Concurrencia | Ver pendientes | Transversal | Pendiente | Probar carreras reales con PostgreSQL sobre códigos, cupos, duplicados y bloqueos por recursos en orden uniforme. |
 | RNF-003 · HU-RNF-003 | Internacionalización | Ver pendientes | Transversal | Verificado en los módulos disponibles | Interfaz ES/EN, fecha y moneda por instancia, contenido institucional original y PWA localizada. La misma base es obligatoria para pantallas futuras. |
 | RNF-004 · HU-RNF-004 | Usabilidad | Ver pendientes | Transversal | Parcial | Portal responsive, básico accesible y PWA; falta validar accesibilidad integral con usuarios del público objetivo. |

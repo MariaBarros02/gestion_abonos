@@ -2,10 +2,12 @@
 import { onMounted, ref } from 'vue'
 
 import AccountManagement from './AccountManagement.vue'
+import CodesPanel from './CodesPanel.vue'
+import InstitutionSettings from './InstitutionSettings.vue'
 import { t } from './i18n.js'
 
 defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
-const emit = defineEmits(['session-ended'])
+const emit = defineEmits(['session-ended', 'institution-changed'])
 
 const section = ref('eventos')
 const items = ref([])
@@ -49,7 +51,7 @@ async function selectSection(selected) {
   section.value = selected
   items.value = []
   next.value = 0
-  if (selected !== 'usuarios') await load()
+  if (!['usuarios', 'institucion', 'codigos'].includes(selected)) await load()
 }
 
 async function save(item) {
@@ -102,9 +104,9 @@ onMounted(load)
 
 <template>
   <section class="listing space-y-4" :aria-busy="loading">
-    <h2>{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : 'publications') }}</h2>
+    <h2>{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : section === 'institucion' ? 'institution' : section === 'codigos' ? 'codes' : 'publications') }}</h2>
     <div class="flex flex-wrap gap-4">
-      <button v-for="[value, name] in [['eventos', 'eventsNav'], ['recaudos', 'campaignsAdmin'], ['politicas-privacidad', 'privacy'], ['usuarios', 'users'], ['auditoria', 'audit']]"
+      <button v-for="[value, name] in [['eventos', 'eventsNav'], ['recaudos', 'campaignsAdmin'], ['politicas-privacidad', 'privacy'], ['usuarios', 'users'], ['institucion', 'institution'], ['codigos', 'codes'], ['auditoria', 'audit']]"
         :key="value" type="button" class="text-button" :aria-pressed="section === value"
         :disabled="loading || publishing || items.some((item) => item.saving)" @click="selectSection(value)">
         {{ t(name) }}
@@ -113,9 +115,12 @@ onMounted(load)
 
     <p v-if="loading" role="status">{{ t('loading') }}</p>
     <p v-else-if="error" role="alert">{{ t(error) }}</p>
-    <p v-else-if="section !== 'usuarios' && !items.length">{{ t('noAdminItems') }}</p>
+    <p v-else-if="!['usuarios', 'institucion', 'codigos'].includes(section) && !items.length">{{ t('noAdminItems') }}</p>
 
     <AccountManagement v-if="section === 'usuarios'" @session-ended="emit('session-ended')" />
+    <InstitutionSettings v-else-if="section === 'institucion'" @session-ended="emit('session-ended')"
+      @institution-changed="emit('institution-changed')" />
+    <CodesPanel v-else-if="section === 'codigos'" :date-time="dateTime" @session-ended="emit('session-ended')" />
     <ul v-else-if="section === 'auditoria'" class="space-y-3">
       <li v-for="item in items" :key="item.id" class="listing-card">
         <h3>{{ actionNames[item.accion] ? t(actionNames[item.accion]) : item.accion }}</h3>

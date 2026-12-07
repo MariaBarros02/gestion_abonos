@@ -28,6 +28,8 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+      - name: Verificar administración y códigos en navegador
+        run: ABONOS_BROWSER_FIXTURES=1 ./scripts/smoke-test.sh
       - name: Iniciar aplicación
         run: |
           ./scripts/init-dev-env.sh

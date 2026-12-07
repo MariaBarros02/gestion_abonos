@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Path, Request
 from psycopg.rows import dict_row
 from pydantic import AwareDatetime, BaseModel, JsonValue, StringConstraints
 
-from app.auth import current_session, require_same_origin
+from app.auth import require_roles, require_same_origin
 from app.portal import Limite, Offset, Pagina, PoliticaPublica, paginate
 
 
@@ -43,10 +43,7 @@ class EntradaAuditoria(BaseModel):
 
 
 def require_pastoral(request: Request):
-    session = current_session(request)
-    if session.usuario.rol != "pastoral":
-        raise HTTPException(403, detail="rol_no_permitido")
-    return session
+    return require_roles(request, "pastoral")
 
 
 @router.get("/publicaciones/{tipo}", response_model=Pagina[PublicacionAdministrada])

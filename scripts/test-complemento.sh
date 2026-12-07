@@ -15,7 +15,10 @@ fi
 compose() { docker compose -p "$project" "${files[@]}" "$@"; }
 
 cleanup() {
+  local status=$?
+  if (( status != 0 )); then compose logs --tail 60 >&2 || true; fi
   compose down --volumes --remove-orphans
+  return "$status"
 }
 trap cleanup EXIT
 

@@ -1,10 +1,12 @@
+import csv
 import hashlib
+import io
 import logging
 import secrets
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Path, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Path, Query, Request, Response
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field, SecretStr, StringConstraints
 
@@ -47,12 +49,20 @@ class ChangePassword(BaseModel):
     nueva: SecretStr = Field(min_length=12, max_length=128)
 
 
+class AccountUpdate(AccountRequest):
+    rol: Literal["pastoral", "operador", "tecnico"]
+    cargo: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None = None
+    estado: Literal["activo", "suspendido", "desactivado"] | None = None
+    motivo: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
+
+
 class Account(BaseModel):
     id: int
     nombre: str
     correo: str
     rol: str
     estado: str
+    cargo: str | None
 
 
 def issue(connection, settings, purpose: Purpose, *, session=None, account_id=None, email=None):
@@ -137,14 +147,48 @@ def change_password(data: ChangePassword, request: Request, response: Response):
     response.delete_cookie(COOKIE_NAME, httponly=True, secure=secure_cookie(request), samesite="strict")
 
 
-@router.get("/admin/usuarios", response_model=Pagina[Account])
-def list_accounts(request: Request, limite: Limite = 20, offset: Offset = 0):
+AccountSearch = Annotated[str, Query(max_length=120, description="Nombre, documento, correo o cargo")]
+
+
+def find_accounts(request: Request, query: str, limit: int, offset: int):
     session = require_pastoral(request)
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
-        rows = connection.execute(
-            "SELECT * FROM acceso.listar_cuentas(%s, %s, %s)", (session.huella, limite + 1, offset),
+        return connection.execute(
+            "SELECT * FROM acceso.buscar_cuentas(%s, %s, %s, %s)",
+            (session.huella, query.strip(), limit, offset),
         ).fetchall()
-    return paginate(rows, limite, offset)
+
+
+@router.get("/admin/usuarios", response_model=Pagina[Account])
+def list_accounts(request: Request, limite: Limite = 20, offset: Offset = 0, q: AccountSearch = ""):
+    return paginate(find_accounts(request, q, limite + 1, offset), limite, offset)
+
+
+@router.get("/admin/usuarios/exportacion", response_class=Response)
+def export_accounts(request: Request, q: AccountSearch = "", idioma: Language = "es"):
+    exported = io.StringIO(newline="")
+    writer = csv.writer(exported)
+    columns = ("nombre", "correo", "rol", "cargo", "estado")
+    writer.writerow(("Name", "Email", "Role", "Position", "Status") if idioma == "en"
+                    else ("Nombre", "Correo", "Rol", "Cargo", "Estado"))
+    for row in find_accounts(request, q, None, 0):
+        values = (str(row[key] or "") for key in columns)
+        writer.writerow("'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value for value in values)
+    return Response(exported.getvalue().encode("utf-8-sig"), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="usuarios.csv"'})
+
+
+@router.patch("/admin/usuarios/{account_id}", status_code=204)
+def update_account(account_id: Annotated[int, Path(gt=0, le=2**63 - 1)], data: AccountUpdate, request: Request):
+    require_same_origin(request)
+    session = require_pastoral(request)
+    with psycopg.connect(**request.app.state.database) as connection:
+        result = connection.execute(
+            "SELECT acceso.modificar_cuenta(%s, %s, %s, %s, %s, %s, %s)",
+            (session.huella, account_id, data.correo.lower(), data.cargo or None, data.rol, data.estado, data.motivo),
+        ).fetchone()[0]
+        if result != "ok":
+            raise HTTPException({"denegado": 403, "cuenta_inexistente": 404}.get(result, 409), detail=result)
 
 
 @router.post("/admin/usuarios", status_code=201)
