@@ -24,8 +24,6 @@ services:
   backend:
     build:
       context: ./backend
-      secrets:
-        - build_ca_bundle
     environment:
       DB_HOST: db
       DB_PORT: "5432"
@@ -51,8 +49,6 @@ services:
   frontend:
     build:
       context: ./frontend
-      secrets:
-        - build_ca_bundle
     depends_on:
       backend:
         condition: service_healthy
@@ -81,5 +77,3 @@ secrets:
     environment: POSTGRES_ADMIN_PASSWORD
   postgres_app_password:
     environment: POSTGRES_APP_PASSWORD
-  build_ca_bundle:
-    file: ${ABONOS_BUILD_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}

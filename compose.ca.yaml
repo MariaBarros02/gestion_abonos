@@ -1,0 +1,13 @@
+services:
+  backend:
+    build:
+      secrets:
+        - build_ca_bundle
+  frontend:
+    build:
+      secrets:
+        - build_ca_bundle
+
+secrets:
+  build_ca_bundle:
+    file: ${ABONOS_BUILD_CA_BUNDLE:?Indica la ruta del bundle de certificados PEM}

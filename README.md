@@ -4,7 +4,21 @@ Aplicación web para la gestión de una iglesia, con un portal público y una ba
 
 ## Arranque local
 
-Desde la raíz del repositorio en Linux o WSL, con Bash, Docker Engine, Docker Compose v2 y OpenSSL:
+### Windows con Docker Desktop
+
+Inicia Docker Desktop en modo **contenedores Linux**. Desde la raíz del repositorio, en PowerShell de Windows o en la terminal de Visual Studio Code:
+
+```powershell
+.\scripts\init-dev-env.ps1
+docker compose up -d --build --wait
+docker compose ps
+```
+
+El script genera `.env` si aún no existe. Si PowerShell bloquea la ejecución de scripts locales, puedes probar con `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\init-dev-env.ps1`, que aplica esa política únicamente al proceso nuevo.
+
+### Linux o WSL
+
+Desde la raíz del repositorio, con Bash, Docker Engine, Docker Compose v2 y OpenSSL:
 
 ```bash
 ./scripts/init-dev-env.sh
@@ -24,8 +38,19 @@ curl --fail --silent http://127.0.0.1:3000/api/v1/public/eventos
 - `/api/openapi.json` describe los contratos del API. El portal usa `GET /api/v1/public/iglesia`, `GET /api/v1/public/eventos` y `GET /api/v1/public/recaudos`.
 - `docker compose logs db backend frontend` muestra los errores de arranque. Tras editar código, vuelve a ejecutar `docker compose up -d --build --wait`.
 - `docker compose down` detiene el entorno y conserva el volumen de PostgreSQL. Los SQL de inicialización se ejecutan al crear el volumen. Los próximos cambios de esquema requieren migraciones sobre volúmenes existentes.
-- Para cambiar de puerto, configura `ABONOS_PORT` en `.env`. En Linux, el build acepta `ABONOS_BUILD_CA_BUNDLE` para indicar un archivo de CA de confianza. El valor predeterminado es `/etc/ssl/certs/ca-certificates.crt`; en sistemas con otro directorio, indica la ruta local del bundle PEM. Los contenedores reciben la CA como secreto de compilación.
+- Para cambiar de puerto, configura `ABONOS_PORT` en `.env`.
+- Si Docker muestra `failed to execute bake`, ejecuta `docker compose --progress plain build` para ver el detalle de la compilación.
 - `.env` contiene credenciales locales generadas para la instancia. Consérvalo junto con la configuración del volumen o rota las credenciales en PostgreSQL antes de reemplazarlas.
+
+### Compilación con una CA adicional
+
+Las imágenes base aportan los certificados de confianza para el arranque habitual. Si tu red usa un proxy HTTPS con una CA adicional, señala el bundle PEM de confianza con `ABONOS_BUILD_CA_BUNDLE` en `.env` o en la terminal. Usa la ruta del archivo en el sistema que ejecuta el cliente Docker, por ejemplo `C:/certificados/ca-bundle.pem` en PowerShell o `/etc/ssl/certs/ca-certificates.crt` en un entorno Linux que ya incluye la CA del proxy. Compila con la configuración adicional:
+
+```bash
+docker compose -f compose.yaml -f compose.ca.yaml up -d --build --wait
+```
+
+El bundle se monta como secreto de compilación. La verificación TLS sigue habilitada.
 
 ## Pruebas
 
@@ -64,12 +89,12 @@ Rutas relativas a la raíz del repositorio.
 
 | Área | Archivos |
 | --- | --- |
-| Configuración | `compose.yaml`, `.env.example`, `.gitignore` |
+| Configuración | `compose.yaml`, `compose.ca.yaml`, `.env.example`, `.gitignore`, `.gitattributes` |
 | PostgreSQL | `database/Dockerfile`, `database/10-app-role.sh`, `database/20-schema-v1.sql`, `database/30-public-portal.sql` |
 | FastAPI | `backend/Dockerfile`, `backend/.dockerignore`, `backend/requirements.in`, `backend/requirements.txt`, `backend/app/main.py`, `backend/app/portal.py` |
 | Vue y Nginx | `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/nginx.conf`, `frontend/index.html`, `frontend/vite.config.js`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/App.vue`, `frontend/src/main.js`, `frontend/src/style.css` |
 | PWA | `frontend/public/manifest.webmanifest`, `frontend/public/sw.js`, `frontend/public/offline.html`, `frontend/public/offline.css`, `frontend/public/icon-192.png`, `frontend/public/icon-512.png` |
-| Aprovisionamiento y pruebas | `scripts/init-dev-env.sh`, `scripts/smoke-test.sh`, `tests/portal-fixtures.sql`, `tests/portal-http.py` |
+| Aprovisionamiento y pruebas | `scripts/init-dev-env.sh`, `scripts/init-dev-env.ps1`, `scripts/smoke-test.sh`, `tests/portal-fixtures.sql`, `tests/portal-http.py` |
 | Documentación | `README.md`, `docs/revision-diseno.md` |
 
 Consulta [la revisión de diseño](docs/revision-diseno.md) para ver los criterios aplicados al portal y los hallazgos del esquema.

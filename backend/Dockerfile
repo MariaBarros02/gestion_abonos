@@ -4,7 +4,9 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY requirements.txt ./
 RUN --mount=type=secret,id=build_ca_bundle \
-    PIP_CERT=/run/secrets/build_ca_bundle \
+    if [ -s /run/secrets/build_ca_bundle ]; then \
+      export PIP_CERT=/run/secrets/build_ca_bundle; \
+    fi && \
     python -m pip install --disable-pip-version-check --no-cache-dir --require-hashes -r requirements.txt
 
 COPY app ./app

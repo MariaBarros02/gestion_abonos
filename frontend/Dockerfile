@@ -3,7 +3,9 @@ FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=secret,id=build_ca_bundle \
-    NODE_EXTRA_CA_CERTS=/run/secrets/build_ca_bundle npm ci --no-audit --no-fund
+    if [ -s /run/secrets/build_ca_bundle ]; then \
+      export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca_bundle; \
+    fi && npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build && chmod -R a+rX dist
 
