@@ -1,0 +1,1 @@
+digraph G {rankdir=LR;graph [bgcolor="white",pad=.2]; node [fontname="Arial",fontsize=11]; edge [dir=none,color="#718e96"]; subgraph cluster_s {label="Sistema de iglesia";color="#b6d3d0";RF_055 [shape=ellipse,style=filled,fillcolor="#e7f3f0",label="RF-055 · Consultar auditoría"];}a0 [shape=box,label="Pastoral"];a0 -> RF_055;}

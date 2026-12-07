@@ -1,0 +1,85 @@
+name: gestion-abonos
+
+services:
+  db:
+    build: ./database
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: abonos
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=scram-sha-256 --data-checksums
+    secrets:
+      - postgres_admin_password
+      - postgres_app_password
+    volumes:
+      - postgres_v1_data:/var/lib/postgresql/data
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "abonos"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  backend:
+    build:
+      context: ./backend
+      secrets:
+        - build_ca_bundle
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: abonos
+      DB_USER: abonos_app
+      DB_PASSWORD_FILE: /run/secrets/postgres_app_password
+    secrets:
+      - postgres_app_password
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - web
+      - data
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/ready', timeout=4).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+  frontend:
+    build:
+      context: ./frontend
+      secrets:
+        - build_ca_bundle
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - web
+    ports:
+      - "${ABONOS_BIND_ADDRESS:-127.0.0.1}:${ABONOS_PORT:-3000}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  web:
+  data:
+    internal: true
+
+volumes:
+  postgres_v1_data:
+
+secrets:
+  postgres_admin_password:
+    environment: POSTGRES_ADMIN_PASSWORD
+  postgres_app_password:
+    environment: POSTGRES_APP_PASSWORD
+  build_ca_bundle:
+    file: ${ABONOS_BUILD_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}

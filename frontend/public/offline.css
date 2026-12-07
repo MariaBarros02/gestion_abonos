@@ -1,0 +1,9 @@
+body {
+  background: #f8f7f2;
+  color: #172e28;
+  font: 1.1rem/1.5 system-ui, sans-serif;
+  padding: 2rem;
+}
+main { max-width: 28rem; margin: 12vh auto 0; }
+h1 { font-family: Georgia, serif; }
+a { color: #123a34; }
