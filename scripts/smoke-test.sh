@@ -52,4 +52,6 @@ compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos 
 compose stop db
 python3 tests/portal-http.py "$base_url" unavailable
 compose up -d --wait db
+# A saved data volume can have an older administrator password than .env.
+POSTGRES_ADMIN_PASSWORD="$(openssl rand -hex 32)" compose run --rm --no-deps migrate
 python3 tests/portal-http.py "$base_url" populated

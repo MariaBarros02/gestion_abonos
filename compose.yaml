@@ -14,6 +14,7 @@ services:
       - postgres_app_password
     volumes:
       - postgres_v1_data:/var/lib/postgresql/data
+      - postgres_socket:/var/run/postgresql
     networks:
       - data
     healthcheck:
@@ -25,20 +26,15 @@ services:
   migrate:
     image: ${COMPOSE_PROJECT_NAME:-gestion-abonos}-postgres
     pull_policy: never
-    entrypoint: ["sh", "-ec"]
-    command:
-      - |
-        export PGPASSWORD="$$(cat /run/secrets/postgres_admin_password)"
-        for migration in /opt/abonos/migrations/*.sql; do
-          psql -X -v ON_ERROR_STOP=1 -h db -U postgres -d abonos -f "$$migration"
-        done
-    secrets:
-      - postgres_admin_password
+    user: postgres
+    entrypoint: ["/usr/local/bin/abonos-migrate"]
+    command: []
+    volumes:
+      - postgres_socket:/var/run/postgresql:ro
     depends_on:
       db:
         condition: service_healthy
-    networks:
-      - data
+    network_mode: none
 
   backend:
     build:
@@ -117,6 +113,7 @@ networks:
 
 volumes:
   postgres_v1_data:
+  postgres_socket:
 
 secrets:
   postgres_admin_password:
