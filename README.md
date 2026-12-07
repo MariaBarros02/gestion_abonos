@@ -67,13 +67,19 @@ El bundle se monta como secreto de compilación. La verificación TLS sigue habi
 
 ## Primer acceso administrativo
 
-Ejecuta el aprovisionamiento desde un terminal local con Docker y Python 3. Guarda la cuenta en PostgreSQL y solicita la contraseña sin mostrarla. La consola se usa una sola vez en una instancia sin usuarios.
+Ejecuta el aprovisionamiento desde una terminal local con Docker y Python 3. El script guarda la primera cuenta del rol indicado en PostgreSQL y solicita la contraseña sin mostrarla. Puedes crear un primer Técnico aunque ya exista una cuenta Pastoral. Cada persona y correo pueden estar asociados a una sola cuenta.
 
 ```bash
 python3 scripts/crear-cuenta-inicial.py
 ```
 
-En Windows puedes usar `py -3 scripts/crear-cuenta-inicial.py`. En el portal, abre **Acceso administrativo** e inicia sesión con esa cuenta. La cuenta pastoral puede administrar la publicación de eventos y recaudos existentes, publicar políticas de privacidad y consultar el historial de auditoría. La administración de cuentas admite invitar y reenviar a una persona ya registrada. La recuperación está disponible desde el acceso administrativo. Configura Mailpit para desarrollo o Brevo para el envío real. La sesión administrativa dura hasta ocho horas o hasta su revocación. La excepción HTTP para la cookie se limita a localhost y otras direcciones de loopback.
+En Windows, usa `py -3 scripts/crear-cuenta-inicial.py` para Pastoral o el siguiente comando para el primer Técnico.
+
+```powershell
+py -3 .\scripts\crear-cuenta-inicial.py --rol tecnico
+```
+
+En el portal, abre **Acceso administrativo** e inicia sesión con el correo y la contraseña que configuraste. La cuenta pastoral puede administrar la publicación de eventos y recaudos existentes, publicar políticas de privacidad y consultar el historial de auditoría. La administración de cuentas admite invitar y reenviar a una persona ya registrada. La recuperación está disponible desde el acceso administrativo. Configura Mailpit para desarrollo o Brevo para el envío real. La sesión administrativa dura hasta ocho horas o hasta su revocación. La excepción HTTP para la cookie se limita a localhost y otras direcciones de loopback.
 
 ## Idioma y formatos
 
