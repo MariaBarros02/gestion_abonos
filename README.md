@@ -41,7 +41,19 @@ curl --fail --silent http://127.0.0.1:3000/api/v1/public/eventos
 - Si falla el arranque, `docker compose logs --tail 40 migrate` muestra el detalle de la migración. Si el error aparece en `backend`, revisa `docker compose logs --tail 40 backend` y conserva el `.env` asociado al volumen existente.
 - Para cambiar de puerto, configura `ABONOS_PORT` en `.env`.
 - Si Docker muestra `failed to execute bake`, ejecuta `docker compose --progress plain build` para ver el detalle de la compilación.
-- `.env` contiene credenciales locales generadas para la instancia. Consérvalo junto con la configuración del volumen. Si el log de `backend` indica que PostgreSQL rechazó a `abonos_app`, restaura el `POSTGRES_APP_PASSWORD` original o usa `docker compose exec -u postgres db psql -U postgres -d abonos -c '\password abonos_app'` e introduce en el prompt el valor actual de `POSTGRES_APP_PASSWORD` dos veces. Luego vuelve a ejecutar el arranque.
+- `.env` contiene credenciales locales generadas para la instancia. Consérvalo junto con la configuración del volumen.
+
+### Recuperar el acceso del backend a PostgreSQL
+
+Si `docker compose logs --tail 35 db` muestra `password authentication failed for user "abonos_app"`, conserva el volumen y sincroniza el rol con el secreto actual de Compose. Ejecuta desde la raíz del repositorio, en PowerShell o Bash:
+
+```bash
+docker compose up -d --build --force-recreate --wait db
+docker compose exec -T -u postgres db abonos-sync-app-password
+docker compose up -d --build --force-recreate --wait
+```
+
+El comando usa `POSTGRES_APP_PASSWORD` desde el secreto montado en `db` y actualiza únicamente la contraseña del rol `abonos_app`. `psql` cifra la contraseña antes de enviar la actualización por el socket local. Compose recrea los contenedores para renovar los secretos montados y reiniciar los chequeos de salud. El volumen y los datos se conservan.
 
 ### Compilación con una CA adicional
 
@@ -107,7 +119,7 @@ Rutas relativas a la raíz del repositorio.
 | Área | Archivos |
 | --- | --- |
 | Configuración | `compose.yaml`, `compose.ca.yaml`, `compose.mailpit.yaml`, `.env.example`, `.gitignore`, `.gitattributes` |
-| PostgreSQL | `database/Dockerfile`, `database/10-app-role.sh`, `database/migrate.sh`, `database/20-schema-v1.sql`, `database/30-public-portal.sql`, `database/migrations/001-identidad-localizacion.sql`, `database/migrations/002-publicacion-auditoria.sql`, `database/migrations/003-precio-publico.sql`, `database/migrations/004-politicas-privacidad.sql`, `database/migrations/005-integridad-inscripciones.sql`, `database/migrations/006-correos-cuentas.sql`, `database/migrations/007-validacion-menores.sql`, `database/migrations/008-fecha-recepcion.sql` |
+| PostgreSQL | `database/Dockerfile`, `database/10-app-role.sh`, `database/migrate.sh`, `database/sync-app-password.sh`, `database/20-schema-v1.sql`, `database/30-public-portal.sql`, `database/migrations/001-identidad-localizacion.sql`, `database/migrations/002-publicacion-auditoria.sql`, `database/migrations/003-precio-publico.sql`, `database/migrations/004-politicas-privacidad.sql`, `database/migrations/005-integridad-inscripciones.sql`, `database/migrations/006-correos-cuentas.sql`, `database/migrations/007-validacion-menores.sql`, `database/migrations/008-fecha-recepcion.sql` |
 | FastAPI | `backend/Dockerfile`, `backend/.dockerignore`, `backend/requirements.in`, `backend/requirements.txt`, `backend/app/main.py`, `backend/app/portal.py`, `backend/app/auth.py`, `backend/app/passwords.py`, `backend/app/administration.py`, `backend/app/settings.py`, `backend/app/account_lifecycle.py`, `backend/app/email_delivery.py`, `backend/app/captcha.py`, `backend/app/minors.py` |
 | Vue y Nginx | `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/nginx.conf`, `frontend/index.html`, `frontend/vite.config.js`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/App.vue`, `frontend/src/main.js`, `frontend/src/style.css`, `frontend/src/i18n.js`, `frontend/src/AdminAccess.vue`, `frontend/src/PastoralPanel.vue`, `frontend/src/PrivacyPolicy.vue`, `frontend/src/AccountLink.vue`, `frontend/src/AccountManagement.vue`, `frontend/src/MinorAuthorization.vue` |
 | PWA | `frontend/public/manifest.webmanifest`, `frontend/public/manifest-en.webmanifest`, `frontend/public/sw.js`, `frontend/public/offline.html`, `frontend/public/offline-en.html`, `frontend/public/offline.css`, `frontend/public/icon-192.png`, `frontend/public/icon-512.png` |
