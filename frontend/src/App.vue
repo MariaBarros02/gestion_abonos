@@ -1,22 +1,31 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watchEffect } from 'vue'
 
+import AccountLink from './AccountLink.vue'
+import AdminAccess from './AdminAccess.vue'
+import PrivacyPolicy from './PrivacyPolicy.vue'
+import { language, regionalFormats, t } from './i18n.js'
+
+const view = new URLSearchParams(location.search).get('view')
+const isAdmin = view === 'admin'
+const isPrivacy = view === 'privacy'
+const tokenPurpose = location.pathname === '/activar-cuenta' ? 'activar'
+  : location.pathname === '/restablecer-contrasena' ? 'recuperar' : null
+const portalUrl = computed(() => `/?lang=${language.value}`)
+const adminUrl = computed(() => `/?view=admin&lang=${language.value}`)
+const privacyUrl = computed(() => `/?view=privacy&lang=${language.value}`)
 const iglesia = ref(null)
 const cargaIglesia = ref('cargando')
 const secciones = reactive([
-  { ruta: 'eventos', titulo: 'Próximos eventos', vacio: 'Por ahora no hay eventos publicados.' },
-  { ruta: 'recaudos', titulo: 'Campañas', vacio: 'Por ahora no hay campañas publicadas.' },
+  { ruta: 'eventos', titulo: 'upcoming', vacio: 'noEvents' },
+  { ruta: 'recaudos', titulo: 'campaigns', vacio: 'noCampaigns' },
 ].map((seccion) => ({ ...seccion, items: [], siguiente: 0, estado: 'cargando', error: false })))
 
-const nombre = computed(() => iglesia.value?.nombre || 'Portal de la iglesia')
-const formatoFecha = computed(() => {
-  const opciones = { dateStyle: 'full', timeStyle: 'short' }
-  try {
-    return new Intl.DateTimeFormat('es', { ...opciones, timeZone: iglesia.value?.zona_horaria ?? 'UTC' })
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error
-    return new Intl.DateTimeFormat('es', { ...opciones, timeZone: 'UTC' })
-  }
+const nombre = computed(() => iglesia.value?.nombre || t('portal'))
+const { dateTime, currency } = regionalFormats(iglesia)
+watchEffect(() => {
+  const title = isAdmin ? t('admin') : isPrivacy ? t('privacy') : tokenPurpose ? t(tokenPurpose === 'activar' ? 'activateAccount' : 'resetPassword') : ''
+  document.title = title ? `${title} · ${nombre.value}` : nombre.value
 })
 
 async function consultar(ruta) {
@@ -31,7 +40,6 @@ async function cargarIglesia() {
   cargaIglesia.value = 'cargando'
   try {
     iglesia.value = await consultar('iglesia')
-    document.title = nombre.value
     cargaIglesia.value = 'lista'
   } catch {
     cargaIglesia.value = 'error'
@@ -55,88 +63,102 @@ async function cargarSeccion(seccion) {
 
 onMounted(() => {
   void cargarIglesia()
-  secciones.forEach((seccion) => void cargarSeccion(seccion))
+  if (!isAdmin && !isPrivacy && !tokenPurpose) secciones.forEach((seccion) => void cargarSeccion(seccion))
 })
 </script>
 
 <template>
-  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <a class="skip-link" href="#contenido">{{ t('skip') }}</a>
   <header class="site-header">
     <div class="page-width flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-4">
-      <a class="brand" href="/">
+      <a class="brand" :href="portalUrl">
         <img src="/icon-192.png" alt="" width="36" height="36">
         <span>{{ nombre }}</span>
       </a>
-      <nav aria-label="Navegación principal" class="flex flex-wrap gap-x-6 gap-y-2">
-        <a href="#eventos">Eventos</a>
-        <a href="#recaudos">Campañas</a>
-        <a href="#contacto">Contacto</a>
-      </nav>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <nav :aria-label="t('navigation')" class="flex flex-wrap gap-x-5 gap-y-2">
+          <template v-if="!isAdmin && !isPrivacy && !tokenPurpose">
+            <a href="#eventos">{{ t('eventsNav') }}</a>
+            <a href="#recaudos">{{ t('campaigns') }}</a>
+            <a href="#contacto">{{ t('contact') }}</a>
+            <a :href="adminUrl">{{ t('admin') }}</a>
+          </template>
+          <a v-else :href="portalUrl">{{ t('publicPortal') }}</a>
+        </nav>
+        <select v-model="language" class="language-select" :aria-label="t('language')">
+          <option value="es" lang="es">Español</option>
+          <option value="en" lang="en">English</option>
+        </select>
+      </div>
     </div>
   </header>
 
-  <main id="contenido" tabindex="-1">
+  <AccountLink v-if="tokenPurpose" :purpose="tokenPurpose" :admin-url="adminUrl" />
+  <AdminAccess v-else-if="isAdmin" :date-time="dateTime" />
+  <PrivacyPolicy v-else-if="isPrivacy" :date-time="dateTime" />
+  <main v-else id="contenido" tabindex="-1">
     <section class="hero">
       <div class="page-width hero-content">
-        <h1>Bienvenido a<br>nuestra comunidad</h1>
-        <p>Conoce nuestros horarios, próximos eventos y campañas.</p>
-        <a class="button button-light" href="#eventos">Ver próximos eventos <span aria-hidden="true">↓</span></a>
+        <h1>{{ t('welcome') }}</h1>
+        <p>{{ t('introduction') }}</p>
+        <a class="button button-light" href="#eventos">{{ t('viewEvents') }} <span aria-hidden="true">↓</span></a>
       </div>
     </section>
 
     <div class="page-width content">
       <div class="info-panel grid gap-8 sm:grid-cols-2" :aria-busy="cargaIglesia === 'cargando'">
         <section aria-labelledby="horarios-titulo">
-          <h2 id="horarios-titulo">Nuestros horarios</h2>
-          <p v-if="cargaIglesia === 'cargando'" role="status">Cargando horarios…</p>
-          <p v-else-if="cargaIglesia === 'error'" role="status">No se pudieron cargar los horarios.</p>
+          <h2 id="horarios-titulo">{{ t('hours') }}</h2>
+          <p v-if="cargaIglesia === 'cargando'" role="status">{{ t('loadingHours') }}</p>
+          <p v-else-if="cargaIglesia === 'error'" role="status">{{ t('failedHours') }}</p>
           <ul v-else-if="iglesia?.horarios.length" class="space-y-1">
             <li v-for="(horario, indice) in iglesia.horarios" :key="indice">{{ horario }}</li>
           </ul>
-          <p v-else>Aún no hay horarios publicados.</p>
+          <p v-else>{{ t('noHours') }}</p>
         </section>
         <section id="contacto" aria-labelledby="contacto-titulo">
-          <h2 id="contacto-titulo">Contacto</h2>
-          <p v-if="cargaIglesia === 'cargando'" role="status">Cargando información…</p>
+          <h2 id="contacto-titulo">{{ t('contact') }}</h2>
+          <p v-if="cargaIglesia === 'cargando'" role="status">{{ t('loadingContact') }}</p>
           <template v-else-if="cargaIglesia === 'error'">
-            <p role="status">La información de contacto no está disponible.</p>
-            <button type="button" class="text-button" @click="cargarIglesia">Reintentar</button>
+            <p role="status">{{ t('failedContact') }}</p>
+            <button type="button" class="text-button" @click="cargarIglesia">{{ t('retry') }}</button>
           </template>
           <address v-else-if="iglesia?.direccion || iglesia?.correo || iglesia?.telefono" class="space-y-1 not-italic">
             <p v-if="iglesia.direccion">{{ iglesia.direccion }}</p>
             <p v-if="iglesia.correo">{{ iglesia.correo }}</p>
             <p v-if="iglesia.telefono">{{ iglesia.telefono }}</p>
           </address>
-          <p v-else>Aún no hay información de contacto publicada.</p>
+          <p v-else>{{ t('noContact') }}</p>
         </section>
       </div>
 
       <section v-for="seccion in secciones" :id="seccion.ruta" :key="seccion.ruta" class="listing"
         :aria-labelledby="`${seccion.ruta}-titulo`" :aria-busy="seccion.estado === 'cargando'">
-        <h2 :id="`${seccion.ruta}-titulo`">{{ seccion.titulo }}</h2>
+        <h2 :id="`${seccion.ruta}-titulo`">{{ t(seccion.titulo) }}</h2>
         <ul v-if="seccion.items.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <li v-for="item in seccion.items" :key="item.id" class="listing-card">
             <article>
               <p v-if="item.inicio" class="event-time">
-                <time :datetime="item.inicio">{{ formatoFecha.format(new Date(item.inicio)) }}</time>
+                <time :datetime="item.inicio">{{ dateTime.format(new Date(item.inicio)) }}</time>
               </p>
               <h3>{{ item.nombre }}</h3>
-              <p v-if="item.inicio" class="event-kind">{{ item.es_de_pago ? 'Evento de pago' : 'Evento gratuito' }}</p>
+              <p v-if="item.inicio" class="event-kind">{{ t(item.es_de_pago ? 'paid' : 'free') }}</p>
+              <p v-if="item.precio_publico && currency">{{ currency.format(item.precio_publico) }}</p>
               <p v-if="item.descripcion">{{ item.descripcion }}</p>
             </article>
           </li>
         </ul>
-        <p v-if="seccion.estado === 'cargando'" role="status">Cargando…</p>
-        <p v-else-if="seccion.error" role="status">No se pudo cargar el contenido.</p>
-        <p v-else-if="!seccion.items.length" class="empty-state">{{ seccion.vacio }}</p>
+        <p v-if="seccion.estado === 'cargando'" role="status">{{ t('loading') }}</p>
+        <p v-else-if="seccion.error" role="status">{{ t('failedContent') }}</p>
+        <p v-else-if="!seccion.items.length" class="empty-state">{{ t(seccion.vacio) }}</p>
         <button v-if="seccion.error || (seccion.items.length && seccion.siguiente !== null)"
           type="button" class="text-button" :disabled="seccion.estado === 'cargando'"
-          @click="cargarSeccion(seccion)">{{ seccion.error ? 'Reintentar' : 'Ver más' }}</button>
+          @click="cargarSeccion(seccion)">{{ t(seccion.error ? 'retry' : 'more') }}</button>
       </section>
     </div>
   </main>
 
   <footer class="site-footer">
-    <div class="page-width">{{ nombre }}</div>
+    <div class="page-width flex flex-wrap justify-between gap-3"><span>{{ nombre }}</span><a class="underline" :href="privacyUrl">{{ t('privacy') }}</a></div>
   </footer>
 </template>

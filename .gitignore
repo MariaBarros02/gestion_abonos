@@ -23,3 +23,7 @@ coverage/
 *.tmp
 *.swp
 .DS_Store
+
+.backup-work/
+tests/browser/test-results/
+tests/browser/playwright-report/

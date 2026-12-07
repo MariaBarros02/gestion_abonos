@@ -1,0 +1,6 @@
+[Unit]
+Description=Alerta de operación de Gestión de abonos
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/logger --priority daemon.alert --tag gestion-abonos "Falló %I. Revisar systemctl status y journalctl de la unidad."

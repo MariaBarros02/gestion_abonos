@@ -9,11 +9,20 @@ export POSTGRES_ADMIN_PASSWORD POSTGRES_APP_PASSWORD
 export ABONOS_BIND_ADDRESS=127.0.0.1 ABONOS_PORT=0
 
 compose() { docker compose -p "$project" "$@"; }
-trap 'compose down --volumes --remove-orphans' EXIT
+cleanup() {
+  local status=$?
+  if (( status != 0 )); then
+    compose logs --tail 60 >&2 || true
+  fi
+  compose down --volumes --remove-orphans
+  return "$status"
+}
+trap cleanup EXIT
 
 compose up -d --build --wait
 base_url="http://$(compose port frontend 8080)"
 python3 tests/portal-http.py "$base_url" empty
+compose exec -T backend python - < tests/integraciones.py
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/portal-fixtures.sql
 python3 tests/portal-http.py "$base_url" populated
 
@@ -33,6 +42,12 @@ END $$;
 SET ROLE abonos_app;
 SELECT count(*) FROM portal.eventos;
 SQL
+
+test_hash="$(compose exec -T backend python -c "from app.passwords import hash_password; print(hash_password('clave-unicamente-de-prueba'))")"
+compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -v prueba_hash="$test_hash" -U postgres -d abonos < tests/admin-fixtures.sql
+python3 tests/admin-http.py "$base_url" "$project"
+compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/integridad-inscripciones.sql
+compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/fecha-recepcion.sql
 
 compose stop db
 python3 tests/portal-http.py "$base_url" unavailable

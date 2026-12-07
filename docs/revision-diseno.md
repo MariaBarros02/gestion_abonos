@@ -1,5 +1,7 @@
 # Revisión de diseño y alcance inicial
 
+La [matriz de seguimiento](trazabilidad.md) actualiza el alcance inicial documentado aquí con los módulos y pruebas posteriores. Las relaciones de integridad identificadas se refuerzan mediante la migración `005-integridad-inscripciones.sql`.
+
 ## Documentos contrastados
 
 - `Catalogo_requerimientos_y_plantilla_HU_v1_1.xlsx` y `Historias_usuario_por_modulo_v1.xlsx`. Los 65 RF y 8 RNF se corresponden con 73 identificadores HU únicos. El mockup indexa esos 73 identificadores.

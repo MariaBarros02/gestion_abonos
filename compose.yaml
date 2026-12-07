@@ -2,6 +2,7 @@ name: gestion-abonos
 
 services:
   db:
+    image: ${COMPOSE_PROJECT_NAME:-gestion-abonos}-postgres
     build: ./database
     environment:
       POSTGRES_USER: postgres
@@ -21,6 +22,24 @@ services:
       timeout: 3s
       retries: 15
 
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME:-gestion-abonos}-postgres
+    pull_policy: never
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        export PGPASSWORD="$$(cat /run/secrets/postgres_admin_password)"
+        for migration in /opt/abonos/migrations/*.sql; do
+          psql -X -v ON_ERROR_STOP=1 -h db -U postgres -d abonos -f "$$migration"
+        done
+    secrets:
+      - postgres_admin_password
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - data
+
   backend:
     build:
       context: ./backend
@@ -30,11 +49,38 @@ services:
       DB_NAME: abonos
       DB_USER: abonos_app
       DB_PASSWORD_FILE: /run/secrets/postgres_app_password
+      APP_ENV: "${APP_ENV:-development}"
+      APP_BASE_URL: "${APP_BASE_URL:-http://localhost:3000}"
+      APP_TIMEZONE: "${APP_TIMEZONE:-America/Bogota}"
+      EMAIL_PROVIDER: "${EMAIL_PROVIDER:-disabled}"
+      BREVO_API_URL: "${BREVO_API_URL:-https://api.brevo.com/v3}"
+      BREVO_API_KEY: "${BREVO_API_KEY:-}"
+      EMAIL_FROM: "${EMAIL_FROM:-no-responder@iglesia.example}"
+      EMAIL_FROM_NAME: "${EMAIL_FROM_NAME:-}"
+      EMAIL_REPLY_TO: "${EMAIL_REPLY_TO:-}"
+      EMAIL_TEST_RECIPIENT: "${EMAIL_TEST_RECIPIENT:-}"
+      INVITATION_TOKEN_TTL_HOURS: "${INVITATION_TOKEN_TTL_HOURS:-48}"
+      PASSWORD_RESET_TOKEN_TTL_MINUTES: "${PASSWORD_RESET_TOKEN_TTL_MINUTES:-30}"
+      CAPTCHA_PROVIDER: "${CAPTCHA_PROVIDER:-cloudflare_turnstile}"
+      CAPTCHA_ENABLED: "${CAPTCHA_ENABLED:-false}"
+      CAPTCHA_SITE_KEY: "${CAPTCHA_SITE_KEY:-}"
+      CAPTCHA_SECRET_KEY: "${CAPTCHA_SECRET_KEY:-}"
+      CAPTCHA_VERIFY_URL: "${CAPTCHA_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}"
+      CAPTCHA_ALLOWED_HOSTS: "${CAPTCHA_ALLOWED_HOSTS:-}"
+      PUBLIC_QUERY_ENABLED: "${PUBLIC_QUERY_ENABLED:-false}"
+      PUBLIC_QUERY_PRIVACY_APPROVED: "${PUBLIC_QUERY_PRIVACY_APPROVED:-false}"
+      PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED: "${PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED:-false}"
+      MINOR_AUTHORIZATION_APPROVED: "${MINOR_AUTHORIZATION_APPROVED:-false}"
+      MINOR_AGE_LIMIT: "${MINOR_AGE_LIMIT:-18}"
+      MINOR_PENDING_RETENTION_DAYS: "${MINOR_PENDING_RETENTION_DAYS:-30}"
+      MINOR_REJECTED_RETENTION_DAYS: "${MINOR_REJECTED_RETENTION_DAYS:-30}"
+      DATA_RETENTION_POLICY_APPROVED: "${DATA_RETENTION_POLICY_APPROVED:-false}"
+      DATA_RETENTION_PURGE_ENABLED: "${DATA_RETENTION_PURGE_ENABLED:-false}"
     secrets:
       - postgres_app_password
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     networks:
       - web
       - data

@@ -35,3 +35,12 @@ FROM (VALUES
     ('Evento cancelado', 'cancelado', true, true, 6),
     ('Evento vencido', 'activo', true, true, -3)
 ) AS datos(nombre, estado, publico, publicado, dias);
+
+WITH recaudo_pago AS (
+    INSERT INTO iglesia.recaudo (nombre, categoria_id, modalidad, precio, meta, estado, publico, publicado)
+    SELECT 'Recaudo jornada', id, 'fijo', 12500, 12345.67, 'activo', true, true
+    FROM iglesia.categoria WHERE nombre = 'Campañas'
+    RETURNING id
+)
+UPDATE iglesia.evento SET recaudo_id = recaudo_pago.id
+FROM recaudo_pago WHERE iglesia.evento.nombre = 'Jornada abierta';

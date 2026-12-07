@@ -1,0 +1,40 @@
+name: Pruebas de desarrollo
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  integracion:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ejecutar API y correo local
+        run: |
+          ./scripts/smoke-test.sh
+          ./scripts/test-complemento.sh
+  navegador:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tests/browser/package-lock.json
+      - name: Instalar Playwright y Chromium
+        working-directory: tests/browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Iniciar aplicación
+        run: |
+          ./scripts/init-dev-env.sh
+          docker compose up -d --build --wait
+      - name: Ejecutar Playwright
+        working-directory: tests/browser
+        run: npm test
+      - name: Detener aplicación
+        if: always()
+        run: docker compose down --volumes

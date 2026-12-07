@@ -1,9 +1,9 @@
 const prefix = 'gestion-abonos-offline-'
-const cacheName = `${prefix}v1`
-const fallback = '/offline.html'
+const cacheName = `${prefix}v2`
+const offlinePages = { es: '/offline.html', en: '/offline-en.html' }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll([fallback, '/offline.css'])))
+  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll([...Object.values(offlinePages), '/offline.css'])))
 })
 
 self.addEventListener('activate', (event) => {
@@ -23,6 +23,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(caches.match('/offline.css', { cacheName }).then((cached) => cached || fetch(event.request)))
   } else if (event.request.mode === 'navigate' && url.pathname === '/') {
     event.respondWith(fetch(event.request).catch(async () => {
+      const fallback = url.searchParams.get('lang') === 'en' ? offlinePages.en : offlinePages.es
       return await caches.match(fallback, { cacheName }) || Response.error()
     }))
   }

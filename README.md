@@ -1,6 +1,6 @@
 # Gestión de abonos
 
-Aplicación web para la gestión de una iglesia, con un portal público y una base PWA. La primera entrega implementa la consulta institucional de **HU-RF-001 / RF-001 / RN-001** y prepara el esquema PostgreSQL para los módulos siguientes.
+Aplicación web para la gestión de una iglesia, con un portal público y una base PWA. El desarrollo actual incluye consulta pública, interfaz ES/EN, inicio y cierre de sesión administrativa, publicación pastoral, auditoría de esas operaciones y versiones de la política de privacidad.
 
 ## Arranque local
 
@@ -37,7 +37,7 @@ curl --fail --silent http://127.0.0.1:3000/api/v1/public/eventos
 - `/api/health` comprueba que FastAPI responde. `/api/ready` ejecuta una consulta autenticada en PostgreSQL.
 - `/api/openapi.json` describe los contratos del API. El portal usa `GET /api/v1/public/iglesia`, `GET /api/v1/public/eventos` y `GET /api/v1/public/recaudos`.
 - `docker compose logs db backend frontend` muestra los errores de arranque. Tras editar código, vuelve a ejecutar `docker compose up -d --build --wait`.
-- `docker compose down` detiene el entorno y conserva el volumen de PostgreSQL. Los SQL de inicialización se ejecutan al crear el volumen. Los próximos cambios de esquema requieren migraciones sobre volúmenes existentes.
+- `docker compose down` detiene el entorno y conserva el volumen de PostgreSQL. Los SQL de inicialización se ejecutan al crear el volumen. El servicio de una ejecución `migrate` aplica las migraciones tanto a volúmenes nuevos como existentes antes de iniciar FastAPI.
 - Para cambiar de puerto, configura `ABONOS_PORT` en `.env`.
 - Si Docker muestra `failed to execute bake`, ejecuta `docker compose --progress plain build` para ver el detalle de la compilación.
 - `.env` contiene credenciales locales generadas para la instancia. Consérvalo junto con la configuración del volumen o rota las credenciales en PostgreSQL antes de reemplazarlas.
@@ -52,6 +52,20 @@ docker compose -f compose.yaml -f compose.ca.yaml up -d --build --wait
 
 El bundle se monta como secreto de compilación. La verificación TLS sigue habilitada.
 
+## Primer acceso administrativo
+
+Ejecuta el aprovisionamiento desde un terminal local con Docker y Python 3. Guarda la cuenta en PostgreSQL y solicita la contraseña sin mostrarla. La consola se usa una sola vez en una instancia sin usuarios.
+
+```bash
+python3 scripts/crear-cuenta-inicial.py
+```
+
+En Windows puedes usar `py -3 scripts/crear-cuenta-inicial.py`. En el portal, abre **Acceso administrativo** e inicia sesión con esa cuenta. La cuenta pastoral puede administrar la publicación de eventos y recaudos existentes, publicar políticas de privacidad y consultar el historial de auditoría. La administración de cuentas admite invitar y reenviar a una persona ya registrada. La recuperación está disponible desde el acceso administrativo. Configura Mailpit para desarrollo o Brevo para el envío real. La sesión administrativa dura hasta ocho horas o hasta su revocación. La excepción HTTP para la cookie se limita a localhost y otras direcciones de loopback.
+
+## Idioma y formatos
+
+El selector **Español / English** traduce la interfaz, incluyendo el portal, las pantallas administrativas y la PWA. Se puede abrir directamente con `/?lang=en`. El navegador guarda solo el idioma seleccionado. Los nombres, descripciones, horarios y textos institucionales se muestran como fueron publicados. Las fechas usan la zona horaria y los precios usan la moneda configuradas en la instancia.
+
 ## Pruebas
 
 Con Python 3 en el host, desde la raíz:
@@ -60,7 +74,9 @@ Con Python 3 en el host, desde la raíz:
 ./scripts/smoke-test.sh
 ```
 
-La prueba levanta otro proyecto Compose en un puerto efímero, comprueba la interfaz y el API, carga datos ficticios, verifica filtros y paginación, inspecciona los permisos SQL y simula la caída y recuperación de la base de datos. Al terminar elimina el proyecto y volumen de prueba.
+La prueba levanta otro proyecto Compose en un puerto efímero, comprueba la interfaz y el API, carga datos ficticios, verifica filtros y paginación, inspecciona los permisos SQL y comprueba sesión, revocación, autorización por rol, auditoría y versiones de política. También simula la caída y recuperación de la base de datos. Al terminar elimina el proyecto y volumen de prueba.
+
+Para ejecutar la suite detrás de un proxy con CA adicional, exporta `ABONOS_BUILD_CA_BUNDLE` y `COMPOSE_FILE=compose.yaml:compose.ca.yaml` en Bash.
 
 En Chromium, abre el portal, comprueba el manifiesto y que el service worker esté activado en **Application**, y recarga la raíz con la red en modo **Offline**. Debe aparecer la pantalla «Sin conexión». El navegador solo almacena esa pantalla y su CSS. Para una instalación fuera de `localhost`, sirve el portal mediante HTTPS.
 
@@ -73,13 +89,13 @@ flowchart LR
     api -->|Red data interna| db[(PostgreSQL 17)]
 ```
 
-FastAPI se organiza como monolito modular. La red `web` conecta Nginx y FastAPI. La red privada `data` conecta FastAPI y PostgreSQL. Solo se publica Nginx y, por defecto, en la interfaz de loopback. El proceso del API usa un rol SQL de lectura sobre tres vistas que exponen únicamente los campos públicos necesarios.
+FastAPI se organiza como monolito modular. La red `web` conecta Nginx y FastAPI. La red privada `data` conecta FastAPI y PostgreSQL. Solo se publica Nginx y, por defecto, en la interfaz de loopback. El proceso del API usa un rol SQL con lectura sobre vistas públicas y ejecución de rutinas que validan sesión y permisos. El proceso de migración aplica el esquema con una credencial independiente.
 
-1. **Entregada:** infraestructura local, esquema inicial, portal de consulta y pruebas de integración.
-2. **Identidad y publicación:** cuentas, sesiones, autorización pastoral, auditoría y configuración institucional. Esta etapa habilita **RF-002** y edición de contacto, horarios y marca.
+1. **Entregada:** infraestructura local, esquema inicial, portal de consulta, base ES/EN y pruebas de integración.
+2. **Identidad y publicación:** sesión administrativa, publicación pastoral, auditoría de esas operaciones y versión de políticas disponibles. Pendientes invitaciones, recuperación, gestión de usuarios y configuración institucional.
 3. **Integrantes y eventos:** consentimiento, menores, códigos, inscripción y reservas. Incorporar pruebas de elegibilidad, vigencia y concurrencia.
 4. **Recaudos y abonos:** compromisos, precios, ajustes, importaciones, reportes y portal del integrante. Añadir pruebas de idempotencia, integridad financiera y privacidad.
-5. **Operación:** despliegue HTTPS, respaldos y restauración, observabilidad, accesibilidad, localización ES/EN y pruebas de carga.
+5. **Operación:** despliegue HTTPS, respaldos y restauración, observabilidad, accesibilidad y pruebas de carga.
 
 El orden deriva de las dependencias entre módulos. La línea base adjunta deja las historias por priorizar y los criterios funcionales pendientes de aceptación.
 
@@ -89,14 +105,18 @@ Rutas relativas a la raíz del repositorio.
 
 | Área | Archivos |
 | --- | --- |
-| Configuración | `compose.yaml`, `compose.ca.yaml`, `.env.example`, `.gitignore`, `.gitattributes` |
-| PostgreSQL | `database/Dockerfile`, `database/10-app-role.sh`, `database/20-schema-v1.sql`, `database/30-public-portal.sql` |
-| FastAPI | `backend/Dockerfile`, `backend/.dockerignore`, `backend/requirements.in`, `backend/requirements.txt`, `backend/app/main.py`, `backend/app/portal.py` |
-| Vue y Nginx | `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/nginx.conf`, `frontend/index.html`, `frontend/vite.config.js`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/App.vue`, `frontend/src/main.js`, `frontend/src/style.css` |
-| PWA | `frontend/public/manifest.webmanifest`, `frontend/public/sw.js`, `frontend/public/offline.html`, `frontend/public/offline.css`, `frontend/public/icon-192.png`, `frontend/public/icon-512.png` |
-| Aprovisionamiento y pruebas | `scripts/init-dev-env.sh`, `scripts/init-dev-env.ps1`, `scripts/smoke-test.sh`, `tests/portal-fixtures.sql`, `tests/portal-http.py` |
-| Documentación | `README.md`, `docs/revision-diseno.md` |
+| Configuración | `compose.yaml`, `compose.ca.yaml`, `compose.mailpit.yaml`, `.env.example`, `.gitignore`, `.gitattributes` |
+| PostgreSQL | `database/Dockerfile`, `database/10-app-role.sh`, `database/20-schema-v1.sql`, `database/30-public-portal.sql`, `database/migrations/001-identidad-localizacion.sql`, `database/migrations/002-publicacion-auditoria.sql`, `database/migrations/003-precio-publico.sql`, `database/migrations/004-politicas-privacidad.sql`, `database/migrations/005-integridad-inscripciones.sql`, `database/migrations/006-correos-cuentas.sql`, `database/migrations/007-validacion-menores.sql`, `database/migrations/008-fecha-recepcion.sql` |
+| FastAPI | `backend/Dockerfile`, `backend/.dockerignore`, `backend/requirements.in`, `backend/requirements.txt`, `backend/app/main.py`, `backend/app/portal.py`, `backend/app/auth.py`, `backend/app/passwords.py`, `backend/app/administration.py`, `backend/app/settings.py`, `backend/app/account_lifecycle.py`, `backend/app/email_delivery.py`, `backend/app/captcha.py`, `backend/app/minors.py` |
+| Vue y Nginx | `frontend/Dockerfile`, `frontend/.dockerignore`, `frontend/nginx.conf`, `frontend/index.html`, `frontend/vite.config.js`, `frontend/package.json`, `frontend/package-lock.json`, `frontend/src/App.vue`, `frontend/src/main.js`, `frontend/src/style.css`, `frontend/src/i18n.js`, `frontend/src/AdminAccess.vue`, `frontend/src/PastoralPanel.vue`, `frontend/src/PrivacyPolicy.vue`, `frontend/src/AccountLink.vue`, `frontend/src/AccountManagement.vue`, `frontend/src/MinorAuthorization.vue` |
+| PWA | `frontend/public/manifest.webmanifest`, `frontend/public/manifest-en.webmanifest`, `frontend/public/sw.js`, `frontend/public/offline.html`, `frontend/public/offline-en.html`, `frontend/public/offline.css`, `frontend/public/icon-192.png`, `frontend/public/icon-512.png` |
+| Aprovisionamiento y pruebas | `scripts/init-dev-env.sh`, `scripts/init-dev-env.ps1`, `scripts/crear-cuenta-inicial.py`, `scripts/smoke-test.sh`, `tests/portal-fixtures.sql`, `tests/portal-http.py`, `tests/admin-fixtures.sql`, `tests/admin-http.py`, `tests/integridad-inscripciones.sql`, `tests/fecha-recepcion.sql`, `tests/integraciones.py`, `scripts/test-complemento.sh`, `tests/complemento-http.py` |
+| QA y CI | `.github/workflows/ci.yaml`, `tests/load/portal.js`, `tests/browser/package.json`, `tests/browser/package-lock.json`, `tests/browser/playwright.config.js`, `tests/browser/portal.spec.js` |
+| Operación | `ops/nginx/gestion-abonos.conf.example`, `ops/backup/respaldo.sh`, `ops/backup/verificar-restauracion.sh`, `ops/backup/comprobar-recencia.py`, `ops/systemd/abonos-alerta@.service`, `ops/systemd/abonos-respaldo@.service`, `ops/systemd/abonos-respaldo-diario.timer`, `ops/systemd/abonos-respaldo-semanal.timer`, `ops/systemd/abonos-verificar-rpo.service`, `ops/systemd/abonos-verificar-rpo.timer` |
+| Documentación | `README.md`, `docs/revision-diseno.md`, `docs/trazabilidad.md`, `docs/especificacion-complementaria.md`, `docs/operacion.md` |
 
-Consulta [la revisión de diseño](docs/revision-diseno.md) para ver los criterios aplicados al portal y los hallazgos del esquema.
+Consulta [la matriz de los 73 requisitos](docs/trazabilidad.md) y [la revisión de diseño](docs/revision-diseno.md) para ver el alcance verificado y los pendientes.
 
 Consulta también los [diagramas de diseño](docs/diagramas/README.md).
+
+Consulta las [decisiones complementarias P120–P135](docs/especificacion-complementaria.md) y la [guía de operación por ambiente](docs/operacion.md).

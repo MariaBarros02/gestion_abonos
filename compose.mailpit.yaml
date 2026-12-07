@@ -1,0 +1,10 @@
+services:
+  backend:
+    environment:
+      EMAIL_PROVIDER: mailpit
+  mailpit:
+    image: axllent/mailpit:v1.28
+    networks:
+      - web
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"

@@ -113,3 +113,29 @@
   color: var(--ink-muted);
   font-size: 0.9rem;
 }
+
+.language-select {
+  min-height: 40px;
+  padding-inline: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+
+.hero h1 { max-width: 15ch; }
+
+.access-panel { max-width: 30rem; padding-block: 3rem; }
+.access-panel h1 { font: 2.25rem var(--serif); }
+.access-card { margin-top: 1.25rem; padding: 1.25rem; }
+.access-card label { display: block; font-weight: 650; }
+.access-card input, .access-card textarea {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #99aaa1;
+  border-radius: 0.5rem;
+  padding-inline: 0.65rem;
+}
+.button-primary { background: var(--green); color: white; cursor: pointer; }
+.button-primary:disabled { opacity: 0.6; cursor: default; }
+.access-panel-wide { max-width: 54rem; }

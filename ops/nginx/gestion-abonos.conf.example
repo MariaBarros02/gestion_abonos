@@ -1,0 +1,27 @@
+server {
+    listen 80;
+    server_name iglesia.example;
+    access_log off;
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/letsencrypt;
+    }
+    location / {
+        return 308 https://iglesia.example$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name iglesia.example;
+    ssl_certificate /etc/letsencrypt/live/iglesia.example/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/iglesia.example/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    access_log off;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}

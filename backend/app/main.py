@@ -5,10 +5,16 @@ from pathlib import Path
 
 import psycopg
 from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.account_lifecycle import router as accounts_router
+from app.administration import router as admin_router
+from app.auth import router as auth_router
+from app.minors import router as minors_router
 from app.portal import router as portal_router
+from app.settings import Settings
 
 
 logger = logging.getLogger(__name__)
@@ -20,6 +26,7 @@ class ServiceStatus(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    app.state.settings = Settings.from_env()
     password = Path(os.environ["DB_PASSWORD_FILE"]).read_text().rstrip("\r\n")
     if not password:
         raise RuntimeError("El secreto de PostgreSQL está vacío.")
@@ -45,6 +52,10 @@ app = FastAPI(
 )
 
 app.include_router(portal_router)
+app.include_router(auth_router)
+app.include_router(admin_router)
+app.include_router(accounts_router)
+app.include_router(minors_router)
 
 
 @app.middleware("http")
@@ -52,6 +63,15 @@ async def prevent_api_caching(request: Request, call_next):
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_request: Request, error: RequestValidationError):
+    details = [
+        {key: issue[key] for key in ("loc", "msg", "type")}
+        for issue in error.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": details})
 
 
 @app.exception_handler(psycopg.Error)

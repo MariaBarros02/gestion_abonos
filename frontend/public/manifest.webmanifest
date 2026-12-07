@@ -3,7 +3,7 @@
   "name": "Portal de la iglesia",
   "short_name": "Iglesia",
   "lang": "es",
-  "start_url": "/",
+  "start_url": "/?lang=es",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f8f7f2",

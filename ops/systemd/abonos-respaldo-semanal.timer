@@ -1,0 +1,10 @@
+[Unit]
+Description=Respaldo independiente del martes de Gestión de abonos
+
+[Timer]
+OnCalendar=Tue *-*-* 03:00:00 America/Bogota
+Persistent=true
+Unit=abonos-respaldo@weekly.service
+
+[Install]
+WantedBy=timers.target

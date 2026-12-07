@@ -1,0 +1,10 @@
+[Unit]
+Description=Respaldo diario de Gestión de abonos
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 America/Bogota
+Persistent=true
+Unit=abonos-respaldo@daily.service
+
+[Install]
+WantedBy=timers.target

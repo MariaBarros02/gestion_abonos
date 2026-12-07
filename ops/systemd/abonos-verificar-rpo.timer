@@ -1,0 +1,9 @@
+[Unit]
+Description=Comprobar que existe un respaldo reciente de Gestión de abonos
+
+[Timer]
+OnCalendar=*-*-* *:00:00 America/Bogota
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Verificar el RPO de Gestión de abonos
+OnFailure=abonos-alerta@%n.service
+
+[Service]
+Type=oneshot
+User=abonos
+WorkingDirectory=/opt/gestion-abonos
+EnvironmentFile=/etc/gestion-abonos/backup.env
+ExecStart=/usr/bin/python3 /opt/gestion-abonos/ops/backup/comprobar-recencia.py
