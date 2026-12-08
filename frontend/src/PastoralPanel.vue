@@ -6,7 +6,7 @@ import CodesPanel from './CodesPanel.vue'
 import InstitutionSettings from './InstitutionSettings.vue'
 import { t } from './i18n.js'
 
-defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
+defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true }, accountId: { type: Number, required: true } })
 const emit = defineEmits(['session-ended', 'institution-changed'])
 
 const section = ref('eventos')
@@ -117,7 +117,7 @@ onMounted(load)
     <p v-else-if="error" role="alert">{{ t(error) }}</p>
     <p v-else-if="!['usuarios', 'institucion', 'codigos'].includes(section) && !items.length">{{ t('noAdminItems') }}</p>
 
-    <AccountManagement v-if="section === 'usuarios'" @session-ended="emit('session-ended')" />
+    <AccountManagement v-if="section === 'usuarios'" :account-id="accountId" @session-ended="emit('session-ended')" />
     <InstitutionSettings v-else-if="section === 'institucion'" @session-ended="emit('session-ended')"
       @institution-changed="emit('institution-changed')" />
     <CodesPanel v-else-if="section === 'codigos'" :date-time="dateTime" @session-ended="emit('session-ended')" />

@@ -67,25 +67,25 @@ El bundle se monta como secreto de compilación. La verificación TLS sigue habi
 
 ## Primer acceso administrativo
 
-Ejecuta el aprovisionamiento desde una terminal local con Docker y Python 3. El script guarda la primera cuenta del rol indicado en PostgreSQL y solicita la contraseña sin mostrarla. Puedes crear un primer Técnico aunque ya exista una cuenta Pastoral. Cada persona y correo pueden estar asociados a una sola cuenta.
+En una instalación nueva, aprovisiona al primer **Técnico** desde una terminal interactiva con Docker y Python 3. El comando solicita la contraseña sin mostrarla y registra la operación en auditoría.
 
 ```bash
 python3 scripts/crear-cuenta-inicial.py
 ```
 
-En Windows, usa `py -3 scripts/crear-cuenta-inicial.py` para Pastoral o el siguiente comando para el primer Técnico.
+En Windows, ejecuta el equivalente en PowerShell.
 
 ```powershell
-py -3 .\scripts\crear-cuenta-inicial.py --rol tecnico
+py -3 .\scripts\crear-cuenta-inicial.py
 ```
 
-En el portal, abre **Acceso administrativo** en `http://localhost:3000/?view=admin` e inicia sesión con la cuenta existente.
+Abre **Acceso administrativo** en `http://localhost:3000/?view=admin` e inicia sesión con el Técnico.
 
-- **Técnico** abre **Administración técnica**. Allí configura país, moneda, zona horaria, formato y tipos documentales. También comprueba el estado básico del servicio, recupera el acceso del último Pastoral, revisa respaldos y registra resultados de ensayos.
-- **Pastoral** administra cuentas, institución, catálogos, privacidad, publicaciones, auditoría y códigos. Para iniciar el registro manual de adultos, publica primero la política de privacidad y verifica los tipos documentales con el Técnico.
+- **Técnico** abre **Administración técnica → Acceso pastoral → Crear administrador pastoral**. El formulario puede registrar a una persona nueva o vincular una existente por documento. Usa **Enviar invitación** y revisa las invitaciones pendientes para reenviar el enlace si hace falta. La cuenta se activa cuando su titular establece la contraseña desde el enlace recibido. De forma predeterminada, el enlace vence en 48 horas. El Técnico también configura la instancia, recupera o desactiva al último Pastoral y revisa los respaldos.
+- **Pastoral** usa **Usuarios → Invitar operador** para crear cuentas de Operador vinculadas a personas registradas. Administra la institución, catálogos, privacidad, publicaciones, auditoría y códigos. Para registrar integrantes adultos, publica primero la política de privacidad y verifica los tipos documentales con el Técnico.
 - **Operador** mantiene los integrantes y tramita las solicitudes de autorización de menores. La reactivación, el retiro de consentimiento y la exportación de integrantes corresponden a Pastoral.
 
-La sesión administrativa dura hasta ocho horas o hasta su revocación. La excepción HTTP para la cookie se limita a localhost y otras direcciones de loopback. El acceso por enlace a recuperación e invitaciones usa Mailpit en desarrollo o Brevo en la instalación desplegada. El autorregistro requiere una política vigente y las claves de Turnstile del entorno. Configura `APP_BASE_URL` con la dirección desde la que se abrirán los enlaces generados.
+La sesión administrativa dura hasta ocho horas o hasta su revocación. La excepción HTTP para la cookie se limita a localhost y otras direcciones de loopback. El acceso por enlace a recuperación e invitaciones usa Mailpit en desarrollo o Brevo en la instalación desplegada. Para recibir los correos en una prueba local, ejecuta `docker compose -f compose.yaml -f compose.mailpit.yaml up -d --build --wait` y abre el buzón en `http://localhost:8025`. El autorregistro requiere una política vigente y las claves de Turnstile del entorno. Configura `APP_BASE_URL` con la dirección desde la que se abrirán los enlaces generados.
 
 Para actualizar una copia existente en Windows, ejecuta en PowerShell:
 
@@ -107,7 +107,7 @@ El selector **Español / English** traduce la interfaz, incluyendo el portal, la
 | --- | --- |
 | Técnica | `backend/app/technical.py`, `backend/app/catalogs.py`, `frontend/src/TechnicalPanel.vue`, `frontend/src/CatalogManager.vue`, `database/migrations/009-administracion-tecnica.sql` |
 | Institución | `backend/app/institution.py`, `backend/app/portal.py`, `frontend/src/InstitutionSettings.vue`, `database/migrations/010-configuracion-institucional.sql` |
-| Usuarios | `backend/app/account_lifecycle.py`, `frontend/src/AccountManagement.vue`, `database/migrations/011-gestion-usuarios.sql` |
+| Usuarios | `backend/app/account_lifecycle.py`, `frontend/src/AccountManagement.vue`, `frontend/src/PastoralInvitation.vue`, `database/migrations/011-gestion-usuarios.sql`, `database/migrations/015-alta-pastoral.sql` |
 | Integrantes | `backend/app/members.py`, `frontend/src/MembersPanel.vue`, `database/migrations/012-integrantes.sql` |
 | Códigos y autorregistro | `backend/app/codes.py`, `backend/app/self_registration.py`, `frontend/src/CodesPanel.vue`, `frontend/src/SelfRegistration.vue`, `database/migrations/013-codigos.sql`, `database/migrations/014-autorregistro.sql` |
 
@@ -125,7 +125,7 @@ Para ejecutar la suite detrás de un proxy con CA adicional, exporta `ABONOS_BUI
 
 En Chromium, abre el portal, comprueba el manifiesto y que el service worker esté activado en **Application**, y recarga la raíz con la red en modo **Offline**. Debe aparecer la pantalla «Sin conexión». El navegador solo almacena esa pantalla y su CSS. Para una instalación fuera de `localhost`, sirve el portal mediante HTTPS.
 
-Para incluir el acceso técnico, ES/EN y los códigos QR en las pruebas de navegador, desde Bash con Node.js:
+Para incluir el acceso técnico, el formulario de alta pastoral, ES/EN y los códigos QR en las pruebas de navegador, desde Bash con Node.js:
 
 ```bash
 (cd tests/browser && npm ci && npx playwright install chromium)

@@ -1,12 +1,15 @@
-"""P120–P125 contra PostgreSQL y un buzón Mailpit aislado."""
+"""Aprovisionamiento y P120–P125 con PostgreSQL y un buzón Mailpit aislado."""
 
 import concurrent.futures
+import hashlib
 import json
 import re
+import runpy
 import subprocess
 import sys
 import time
 from datetime import datetime, timezone
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
@@ -72,18 +75,89 @@ def sql(statement):
     return process.stdout.strip()
 
 
-pastoral = login("pastoral@example.test")
-operador = login("operador@example.test")
+with (
+    patch.dict("os.environ", {"COMPOSE_PROJECT_NAME": project}),
+    patch.object(sys, "argv", ["scripts/crear-cuenta-inicial.py"]),
+    patch("builtins.input", side_effect=[
+        "Técnico", "Ficticio", "Documento de prueba", "prueba-tecnico", "1985-01-01", "NR", "tecnico@example.test",
+    ]),
+    patch("getpass.getpass", return_value=PASSWORD),
+):
+    runpy.run_path("scripts/crear-cuenta-inicial.py", run_name="__main__")
+assert sql("SELECT rol || ':' || estado FROM iglesia.usuario") == "tecnico:activo"
+forbidden_cli = subprocess.run(
+    [sys.executable, "scripts/crear-cuenta-inicial.py", "--rol", "pastoral"], capture_output=True,
+)
+assert forbidden_cli.returncode == 2
+
 tecnico = login("tecnico@example.test")
+assert request("/tecnico/pastoral", 200, cookie=tecnico)[0] is None
+assert request("/tecnico/pastoral/invitaciones", 200, cookie=tecnico)[0]["items"] == []
+document_types, _, _ = request("/admin/catalogos/tipos-documento", 200, cookie=tecnico)
+doc_type = document_types[0]["id"]
+profile = {"tipo_documento_id": doc_type, "nombres": "Pastoral", "apellidos": "Ficticio", "nacimiento": "1985-01-01", "genero": "NR"}
+first_pastoral = {"documento": "prueba-pastoral", "correo": "pastoral@example.test", "persona": profile, "idioma": "es"}
+create_pastoral = "/tecnico/pastoral/cuentas"
+request(create_pastoral, 401, first_pastoral)
+request(create_pastoral, 422, {**first_pastoral, "rol": "tecnico"}, tecnico)
+request(create_pastoral, 422, {**first_pastoral, "persona": {**profile, "nacimiento": "2099-01-01"}}, tecnico)
+admin, _, _ = request(create_pastoral, 201, first_pastoral, tecnico)
+assert admin["estado"] == "pendiente"
+assert sql("SELECT rol || ':' || estado FROM iglesia.usuario WHERE correo='pastoral@example.test'") == "pastoral:pendiente"
+request("/auth/login", 401, {"correo": first_pastoral["correo"], "clave": PASSWORD})
+assert request("/tecnico/pastoral/invitaciones", 200, cookie=tecnico)[0]["items"] == [
+    {"id": admin["id"], "correo": first_pastoral["correo"]},
+]
+initial_pastoral_token, _, _ = expect_token(first_pastoral["correo"], "/activar-cuenta")
+request(f"/tecnico/pastoral/{admin['id']}/invitacion", 202, {"idioma": "en"}, tecnico)
+pastoral_token, language, _ = expect_token(first_pastoral["correo"], "/activar-cuenta", previous=initial_pastoral_token)
+assert language == "en"
+request("/auth/token/activar", 400, {"token": initial_pastoral_token, "clave": PASSWORD})
+request("/auth/token/activar", 204, {"token": pastoral_token, "clave": PASSWORD})
+pastoral = login(first_pastoral["correo"])
+assert request("/auth/sesion", 200, cookie=pastoral)[0]["rol"] == "pastoral"
+assert request("/tecnico/pastoral/invitaciones", 200, cookie=tecnico)[0]["items"] == []
+request(create_pastoral, 409, {**first_pastoral, "documento": "revertir-persona"}, tecnico)
+assert sql("SELECT count(*) FROM iglesia.persona WHERE documento='revertir-persona'") == "0"
+request(create_pastoral, 409, {**first_pastoral, "correo": "otro@example.test"}, tecnico)
+request(create_pastoral, 403, first_pastoral, pastoral)
+
+sql("""
+INSERT INTO iglesia.persona(tipo_documento_id, documento, nombres, apellidos, nacimiento, genero)
+SELECT id, persona.documento, 'Usuario', 'Ficticio', '1985-01-01', 'NR'
+FROM iglesia.tipo_documento
+CROSS JOIN (VALUES ('prueba-invitado'), ('prueba-pastoral-existente')) AS persona(documento);
+""")
+existing = {"documento": "prueba-pastoral-existente", "correo": "pastoral-existente@example.test"}
+second_pastoral, _, _ = request(create_pastoral, 201, existing, tecnico)
+request(f"/admin/usuarios/{second_pastoral['id']}/invitacion", 409, {"idioma": "es"}, pastoral)
+request(f"/admin/usuarios/{second_pastoral['id']}", 403, {"rol": "pastoral", "correo": "ajeno@example.test"},
+        pastoral, method="PATCH")
+assert expect_token(existing["correo"], "/activar-cuenta")
+assert sql("SELECT count(*) FROM iglesia.persona WHERE documento='prueba-pastoral-existente'") == "1"
+assert sql("SELECT count(*) FROM iglesia.auditoria WHERE rol='tecnico' AND accion='crear_cuenta'") == "2"
+assert sql("SELECT count(*) FROM iglesia.auditoria WHERE rol='tecnico' AND accion='emitir_invitacion'") == "3"
+assert sql("SELECT count(*) FROM iglesia.auditoria WHERE rol='sistema' AND origen='consola' AND accion='cuenta_inicial'") == "1"
+assert sql("SELECT count(*) FROM iglesia.auditoria WHERE rol='pastoral' AND accion='activar_cuenta'") == "1"
+
 test_email = "invitado@example.test"
 data = {"documento": "prueba-invitado", "correo": test_email, "rol": "operador", "idioma": "en"}
-
-request("/admin/usuarios", 403, data, operador)
+request("/admin/usuarios", 403, data, tecnico)
+request("/admin/usuarios", 403, {**data, "rol": "pastoral"}, pastoral)
+request("/admin/usuarios", 403, {**data, "rol": "tecnico"}, pastoral)
+pastoral_fingerprint = hashlib.sha256(pastoral.split("=", 1)[1].encode()).hexdigest()
+assert sql(
+    "SET ROLE abonos_app; "
+    f"SELECT acceso.crear_cuenta('{pastoral_fingerprint}', 'prueba-invitado', 'escala@example.test', 'tecnico', NULL) IS NULL;"
+) == "t"
 account, _, _ = request("/admin/usuarios", 201, data, pastoral)
 assert account["estado"] == "pendiente"
 first, language, text = expect_token(test_email, "/activar-cuenta")
 assert language == "en" and "48 hours" in text
-assert sql("SELECT round(extract(epoch FROM (vence - now())) / 3600) FROM iglesia.token_cuenta WHERE finalidad='activar'") == "48"
+assert sql(
+    "SELECT round(extract(epoch FROM (vence - now())) / 3600) FROM iglesia.token_cuenta t "
+    "JOIN iglesia.usuario u ON u.id=t.usuario_id WHERE finalidad='activar' AND u.correo='invitado@example.test'"
+) == "48"
 assert sql(f"SELECT count(*) FROM iglesia.token_cuenta WHERE hash_token='{first}'") == "0"
 request(f"/admin/usuarios/{account['id']}/invitacion", 202, {"idioma": "es"}, pastoral)
 invitation, language, paper = expect_token(test_email, "/activar-cuenta", previous=first)
@@ -94,6 +168,12 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
     futures = [pool.submit(request, "/auth/token/activar", (204, 400), body) for _ in range(2)]
 assert sorted(item.result()[2] for item in futures) == [204, 400]
 previous_login = login(test_email, NEW_PASSWORD)
+operador = previous_login
+request("/admin/usuarios", 403, data, operador)
+request(create_pastoral, 403, first_pastoral, operador)
+request(f"/tecnico/pastoral/{account['id']}/invitacion", 409, {"idioma": "es"}, tecnico)
+request(f"/admin/usuarios/{account['id']}", 409, {"rol": "pastoral", "correo": test_email}, pastoral, method="PATCH")
+assert sql("SELECT rol FROM iglesia.usuario WHERE correo='invitado@example.test'") == "operador"
 unknown, _, _ = request("/auth/solicitar-recuperacion", 202, {"correo": "ausente@example.test"})
 known, _, _ = request("/auth/solicitar-recuperacion", 202, {"correo": test_email, "idioma": "en"})
 assert unknown == known
@@ -110,7 +190,7 @@ request("/auth/cambiar-clave", 400, {"actual": "incorrecta", "nueva": NEW_PASSWO
 request("/auth/cambiar-clave", 422, {"actual": PASSWORD, "nueva": PASSWORD}, session_after_reset)
 request("/auth/cambiar-clave", 204, {"actual": PASSWORD, "nueva": NEW_PASSWORD}, session_after_reset)
 request("/auth/sesion", 401, cookie=session_after_reset)
-login(test_email, NEW_PASSWORD)
+operador = login(test_email, NEW_PASSWORD)
 assert all(not path.get("To") or all(a["Address"] != "ausente@example.test" for a in path["To"]) for path in mail()["messages"])
 
 domain_types, _, _ = request("/admin/menores/tipos-documento", 200, cookie=operador)
@@ -155,6 +235,8 @@ request(path, 422, {**approval, "tipo_evidencia": "acreditacion_representacion"}
 request(path, 200, approval, operador)
 request(path, 409, approval, operador)
 assert sql("SELECT estado FROM iglesia.integrante WHERE id=(SELECT id FROM iglesia.persona WHERE documento='menor-prueba')") == "activo"
+assert sql("SELECT count(*) FROM iglesia.auditoria WHERE rol='pastoral' AND accion='crear_cuenta'") == "1"
+print("Arranque limpio: Técnico por CLI, Pastoral y Operador por invitación, permisos y auditoría verificados.")
 print("Mailpit: invitación, reenvío, TTL, consumo concurrente, recuperación y revocación verificados.")
 print("Menores: permisos, consentimiento, rechazo, corrección, activación y vista de retención verificados.")
 

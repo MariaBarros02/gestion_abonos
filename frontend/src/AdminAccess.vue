@@ -172,7 +172,7 @@ onMounted(async () => {
       :can-review-retention="session.rol === 'pastoral'" @session-ended="session = null" />
     <TechnicalPanel v-if="session?.rol === 'tecnico'" :date-time="dateTime" @session-ended="session = null"
       @institution-changed="emit('institution-changed')" />
-    <PastoralPanel v-if="session?.rol === 'pastoral'" :date-time="dateTime" @session-ended="session = null"
+    <PastoralPanel v-if="session?.rol === 'pastoral'" :account-id="session.id" :date-time="dateTime" @session-ended="session = null"
       @institution-changed="emit('institution-changed')" />
   </main>
 </template>

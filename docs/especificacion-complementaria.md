@@ -4,7 +4,7 @@ Estas decisiones se incorporan como línea base de desarrollo. La contratación,
 
 | Decisión | Requisitos e historias relacionados | Estado y criterio pendiente |
 | --- | --- | --- |
-| P120 · Brevo REST | HU-RF-004, HU-RF-005 | Adaptador HTTPS v3 en ES/EN y flujos de invitación, reenvío y recuperación. Prueba integral con Mailpit y contrato REST simulado. Falta entrega real desde remitente y dominio verificados. |
+| P120 · Brevo REST | HU-RF-004, HU-RF-005, HU-RF-006 | Adaptador HTTPS v3 en ES/EN e invitaciones auditadas de Técnico a Pastoral y de Pastoral a Operador. Incluye reenvío y recuperación. Prueba integral con Mailpit y contrato REST simulado. Falta entrega real desde remitente y dominio verificados. |
 | P121 · Vigencia de enlaces | HU-RF-004 | Invitaciones de 48 h y recuperación de 30 min. Hash en PostgreSQL, consumo atómico, invalidez de enlaces anteriores del mismo propósito, respuesta de recuperación uniforme y revocación de sesiones. |
 | P122 · Turnstile Managed | RNF-001, HU-RF-013, HU-RF-023, HU-RF-048 | Widget en autorregistro y validación Siteverify de éxito, hostname y acción. El recorrido con PostgreSQL usa CAPTCHA simulado en pruebas. Pendientes la autoinscripción, la consulta propia y la verificación del dominio definitivo. |
 | P123 · Colombia | HU-RF-057, RNF-003 | CO, COP, America/Bogota y español como referencias. Zona y moneda por instancia configurables desde el menú técnico. Mayoría de edad configurable, con valor inicial de 18. |

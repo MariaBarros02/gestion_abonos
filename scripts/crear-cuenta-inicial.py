@@ -1,4 +1,4 @@
-"""Crea la primera cuenta de un rol desde la consola del administrador de Docker."""
+"""Crea el primer administrador técnico desde la consola del administrador de Docker."""
 
 import argparse
 import base64
@@ -17,12 +17,10 @@ from app.passwords import hash_password
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rol", choices=("pastoral", "tecnico"), default="pastoral")
-    role = parser.parse_args().rol
-    role_name = "pastoral" if role == "pastoral" else "técnica"
-    print(f"Primera cuenta {role_name}")
+    parser.add_argument("--rol", choices=("tecnico",), default="tecnico")
+    parser.parse_args()
+    print("Primera cuenta técnica")
     data = {
-        "rol": role,
         "nombres": input("Nombres: ").strip(),
         "apellidos": input("Apellidos: ").strip(),
         "tipo": input("Tipo de documento: ").strip(),
@@ -63,8 +61,8 @@ DECLARE
     persona bigint;
     cuenta bigint;
 BEGIN
-    IF EXISTS (SELECT 1 FROM iglesia.usuario WHERE rol = datos->>'rol') THEN
-        RAISE EXCEPTION 'El rol % ya tiene una cuenta en la instancia', datos->>'rol';
+    IF EXISTS (SELECT 1 FROM iglesia.usuario WHERE rol = 'tecnico') THEN
+        RAISE EXCEPTION 'La instancia ya tiene una cuenta técnica';
     END IF;
     INSERT INTO iglesia.tipo_documento (nombre) VALUES (datos->>'tipo') ON CONFLICT (nombre) DO NOTHING;
     SELECT id INTO tipo FROM iglesia.tipo_documento WHERE nombre = datos->>'tipo' AND activo;
@@ -83,15 +81,15 @@ BEGIN
         RAISE EXCEPTION 'La persona o el correo ya tiene una cuenta';
     END IF;
     INSERT INTO iglesia.usuario (persona_id, correo, hash_clave, rol, estado)
-    VALUES (persona, datos->>'correo', datos->>'hash', datos->>'rol', 'activo') RETURNING id INTO cuenta;
+    VALUES (persona, datos->>'correo', datos->>'hash', 'tecnico', 'activo') RETURNING id INTO cuenta;
     INSERT INTO iglesia.auditoria (rol, modulo, accion, entidad, entidad_id, despues, origen, resultado, correlacion)
     VALUES ('sistema', 'usuarios', 'cuenta_inicial', 'usuario', cuenta::text,
-            jsonb_build_object('rol', datos->>'rol'), 'consola', 'exito', gen_random_uuid());
+            jsonb_build_object('rol', 'tecnico'), 'consola', 'exito', gen_random_uuid());
 END
 $bootstrap$;
 COMMIT;
 """, encoding="utf-8")
-    print(f"Cuenta {role_name} creada.")
+    print("Cuenta técnica creada.")
 
 
 if __name__ == "__main__":

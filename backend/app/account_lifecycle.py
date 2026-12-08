@@ -3,15 +3,17 @@ import hashlib
 import io
 import logging
 import secrets
+from datetime import date
 from typing import Annotated, Literal
 
 import psycopg
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Path, Query, Request, Response
 from psycopg.rows import dict_row
-from pydantic import BaseModel, Field, SecretStr, StringConstraints
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 
 from app.administration import require_pastoral
-from app.auth import COOKIE_NAME, TOKEN, current_session, require_same_origin, secure_cookie
+from app.auth import COOKIE_NAME, TOKEN, Sesion, current_session, require_roles, require_same_origin, secure_cookie
 from app.email_delivery import send_account_message
 from app.passwords import hash_password, verify_password
 from app.portal import Limite, Offset, Pagina, paginate
@@ -29,10 +31,32 @@ class AccountRequest(BaseModel):
     idioma: Language = "es"
 
 
-class NewAccount(AccountRequest):
+class AccountInvite(AccountRequest):
     documento: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-    rol: Literal["pastoral", "operador", "tecnico"]
     cargo: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None = None
+
+
+class NewAccount(AccountInvite):
+    rol: Literal["pastoral", "operador", "tecnico"] = "operador"
+
+
+class PastoralPerson(BaseModel):
+    tipo_documento_id: int = Field(gt=0, le=2**63 - 1)
+    nombres: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    apellidos: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    nacimiento: date
+    genero: Literal["F", "M", "NR"]
+
+
+class NewPastoral(AccountInvite):
+    model_config = ConfigDict(extra="forbid")
+
+    persona: PastoralPerson | None = None
+
+
+class PendingInvitation(BaseModel):
+    id: int
+    correo: str
 
 
 class Invitation(BaseModel):
@@ -191,24 +215,24 @@ def update_account(account_id: Annotated[int, Path(gt=0, le=2**63 - 1)], data: A
             raise HTTPException({"denegado": 403, "cuenta_inexistente": 404}.get(result, 409), detail=result)
 
 
-@router.post("/admin/usuarios", status_code=201)
-def create_account(data: NewAccount, request: Request, tasks: BackgroundTasks):
-    require_same_origin(request)
-    session = require_pastoral(request)
+def create_invited_account(
+    data: AccountInvite, request: Request, tasks: BackgroundTasks, session: Sesion, statement: str, parameters: tuple
+):
     settings = request.app.state.settings
-    email = data.correo.lower()
-    check_recipient(settings, email)
+    check_recipient(settings, data.correo.lower())
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
-        account_id = connection.execute(
-            "SELECT acceso.crear_cuenta(%s, %s, %s, %s, %s) AS id",
-            (session.huella, data.documento, email, data.rol, data.cargo),
-        ).fetchone()["id"]
-        if account_id is None:
-            raise HTTPException(403, detail="rol_no_permitido")
-        if account_id == -1:
-            raise HTTPException(404, detail="persona_no_encontrada")
-        if account_id == -2:
-            raise HTTPException(409, detail="cuenta_existente")
+        account_id = connection.execute(statement, (session.huella, *parameters)).fetchone()["id"]
+        if account_id is None or account_id < 0:
+            status, detail = {
+                None: (403, "rol_no_permitido"),
+                -1: (404, "persona_no_encontrada"),
+                -2: (409, "cuenta_existente"),
+                -3: (422, "fecha_nacimiento_invalida"),
+                -4: (422, "tipo_documento_inactivo"),
+                -5: (409, "persona_ya_registrada"),
+                -6: (409, "cuenta_no_disponible"),
+            }[account_id]
+            raise HTTPException(status, detail=detail)
         delivery = issue(connection, settings, "activar", session=session.huella, account_id=account_id)
         if delivery is None:
             raise HTTPException(409, detail="cuenta_no_disponible")
@@ -216,12 +240,42 @@ def create_account(data: NewAccount, request: Request, tasks: BackgroundTasks):
     return {"id": account_id, "estado": "pendiente"}
 
 
-@router.post("/admin/usuarios/{account_id}/invitacion", status_code=202)
-def resend_invitation(
-    account_id: Annotated[int, Path(gt=0, le=2**63 - 1)], data: Invitation, request: Request, tasks: BackgroundTasks,
-):
+@router.post("/admin/usuarios", status_code=201)
+def create_account(data: NewAccount, request: Request, tasks: BackgroundTasks):
     require_same_origin(request)
     session = require_pastoral(request)
+    if data.rol != "operador":
+        raise HTTPException(403, detail="rol_no_permitido")
+    return create_invited_account(
+        data, request, tasks, session, "SELECT acceso.crear_cuenta(%s, %s, %s, %s, %s) AS id",
+        (data.documento, data.correo.lower(), data.rol, data.cargo),
+    )
+
+
+@router.post("/tecnico/pastoral/cuentas", status_code=201)
+def create_pastoral(data: NewPastoral, request: Request, tasks: BackgroundTasks):
+    require_same_origin(request)
+    session = require_roles(request, "tecnico")
+    person = Jsonb(data.persona.model_dump(mode="json")) if data.persona else None
+    return create_invited_account(
+        data, request, tasks, session, "SELECT acceso.crear_pastoral(%s, %s, %s, %s, %s, %s) AS id",
+        (data.documento, data.correo.lower(), data.cargo, person, request.app.state.settings.timezone),
+    )
+
+
+@router.get("/tecnico/pastoral/invitaciones", response_model=Pagina[PendingInvitation])
+def pastoral_invitations(request: Request, limite: Limite = 20, offset: Offset = 0):
+    session = require_roles(request, "tecnico")
+    with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
+        rows = connection.execute(
+            "SELECT * FROM acceso.invitaciones_pastorales(%s, %s, %s)", (session.huella, limite + 1, offset),
+        ).fetchall()
+    return paginate(rows, limite, offset)
+
+
+def send_existing_invitation(
+    account_id: int, data: Invitation, request: Request, tasks: BackgroundTasks, session: Sesion
+):
     settings = request.app.state.settings
     if settings.email_provider == "disabled":
         raise HTTPException(503, detail="correo_no_configurado")
@@ -232,3 +286,20 @@ def resend_invitation(
         check_recipient(settings, delivery[1])
     tasks.add_task(send_invitation, settings, data.idioma, delivery)
     return {"estado": "solicitud_recibida"}
+
+
+AccountID = Annotated[int, Path(gt=0, le=2**63 - 1)]
+
+
+@router.post("/admin/usuarios/{account_id}/invitacion", status_code=202)
+def resend_invitation(account_id: AccountID, data: Invitation, request: Request, tasks: BackgroundTasks):
+    require_same_origin(request)
+    session = require_pastoral(request)
+    return send_existing_invitation(account_id, data, request, tasks, session)
+
+
+@router.post("/tecnico/pastoral/{account_id}/invitacion", status_code=202)
+def resend_pastoral_invitation(account_id: AccountID, data: Invitation, request: Request, tasks: BackgroundTasks):
+    require_same_origin(request)
+    session = require_roles(request, "tecnico")
+    return send_existing_invitation(account_id, data, request, tasks, session)

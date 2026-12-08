@@ -37,14 +37,16 @@ El cálculo de cupos y precios es automático cuando una operación autorizada l
 
 ### Usuarios y autenticación
 
+Visión y alcance asigna el alta del primer Técnico al comando de despliegue, la creación de Pastoral al Técnico y la creación de Operadores a Pastoral. La persona invitada establece su contraseña desde el correo de activación.
+
 [Casos de uso](diagramas/casos_01.svg)
 
 | Requisito e historia | Operación | Reglas | Matriz | Estado | Evidencia o criterio pendiente |
 | --- | --- | --- | --- | --- | --- |
-| RF-003 · HU-RF-003 | Iniciar y cerrar sesión | RN-003 | S/S/S/N/N | Verificado | Acceso para cuentas activas, cookie HttpOnly, revocación al salir y al suspender. Consola de aprovisionamiento para la primera cuenta. |
+| RF-003 · HU-RF-003 | Iniciar y cerrar sesión | RN-003 | S/S/S/N/N | Verificado | Acceso para cuentas activas, cookie HttpOnly, revocación al salir y al suspender. Consola de aprovisionamiento para el primer Técnico. |
 | RF-004 · HU-RF-004 | Activar y recuperar cuenta | RN-004 | S/S/S/N/N | Parcial | Invitación, reenvío, restablecimiento y cambio autenticado verificados. Entrega comprobada con Mailpit. Falta verificación real con Brevo. |
-| RF-005 · HU-RF-005 | Gestionar usuarios | RN-005 | S/N/N/N/N | Verificado | Alta e invitación, búsqueda, edición, suspensión, reactivación, desactivación y exportación CSV Pastoral. El último Pastoral activo requiere la operación técnica. |
-| RF-006 · HU-RF-006 | Recuperar acceso pastoral | RN-006 | N/N/S/N/N | Verificado localmente | Menú y API exclusivos del Técnico. Recuperación con enlace de un uso, revocación de credenciales/sesiones y desactivación justificada. Prueba con Mailpit. |
+| RF-005 · HU-RF-005 | Gestionar usuarios | RN-005 | S/N/N/N/N | Verificado | Pastoral crea y reenvía invitaciones de Operador, con búsqueda, edición, suspensión, reactivación, desactivación y exportación CSV. La asignación de rol se fija al dar de alta la cuenta. El último Pastoral activo requiere la operación técnica. |
+| RF-006 · HU-RF-006 | Dar de alta y recuperar acceso pastoral | RN-006 | N/N/S/N/N | Verificado localmente | El Técnico crea Pastoral desde la interfaz con persona nueva o existente, invitación y auditoría. Incluye reenvío, recuperación con enlace de un uso, revocación de credenciales y desactivación justificada. Pruebas desde una instalación limpia con Mailpit. |
 
 ### Integrantes
 

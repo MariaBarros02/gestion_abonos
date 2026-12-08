@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 
 import CatalogManager from './CatalogManager.vue'
+import PastoralInvitation from './PastoralInvitation.vue'
 import { language, t } from './i18n.js'
 
 defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
@@ -85,6 +86,12 @@ function saveInstance() {
   })
 }
 
+function refreshPastoral() {
+  return run(async () => {
+    pastoral.value = await call('pastoral')
+  })
+}
+
 function changePastoral() {
   return run(async () => {
     await call('pastoral', 'POST', {
@@ -135,24 +142,27 @@ onMounted(() => select('instance'))
       <CatalogManager type="tipos-documento" title="documentTypes" @session-ended="emit('session-ended')" />
     </template>
 
-    <section v-else-if="section === 'access'" class="info-panel access-card space-y-3">
-      <h3 class="text-xl font-semibold">{{ t('pastoralAccess') }}</h3>
-      <p v-if="!pastoral && !busy">{{ t('noPastoralAccount') }}</p>
-      <form v-else-if="pastoral" class="space-y-3" @submit.prevent="changePastoral">
-        <p><strong>{{ pastoral.correo }}</strong> · {{ t(states[pastoral.estado]) }}</p>
-        <label>{{ t('action') }}
-          <select v-model="action" class="language-select block">
-            <option value="recuperar">{{ t('recoverPastoral') }}</option>
-            <option v-if="pastoral.estado !== 'desactivado'" value="desactivar">{{ t('disablePastoral') }}</option>
-          </select>
-        </label>
-        <label>{{ t('reason') }} <textarea v-model.trim="reason" rows="3" maxlength="1000" required></textarea></label>
-        <p v-if="action === 'desactivar'">{{ t('disablePastoralSessions') }}</p>
-        <button class="button button-primary" type="submit" :disabled="busy">
-          {{ t(action === 'recuperar' ? 'recoverPastoral' : 'disablePastoral') }}
-        </button>
-      </form>
-    </section>
+    <template v-else-if="section === 'access'">
+      <PastoralInvitation @session-ended="emit('session-ended')" @created="refreshPastoral" />
+      <section class="info-panel access-card space-y-3">
+        <h3 class="text-xl font-semibold">{{ t('pastoralAccess') }}</h3>
+        <p v-if="!pastoral && !busy">{{ t('noPastoralAccount') }}</p>
+        <form v-else-if="pastoral" class="space-y-3" @submit.prevent="changePastoral">
+          <p><strong>{{ pastoral.correo }}</strong> · {{ t(states[pastoral.estado]) }}</p>
+          <label>{{ t('action') }}
+            <select v-model="action" class="language-select block">
+              <option value="recuperar">{{ t('recoverPastoral') }}</option>
+              <option v-if="pastoral.estado !== 'desactivado'" value="desactivar">{{ t('disablePastoral') }}</option>
+            </select>
+          </label>
+          <label>{{ t('reason') }} <textarea v-model.trim="reason" rows="3" maxlength="1000" required></textarea></label>
+          <p v-if="action === 'desactivar'">{{ t('disablePastoralSessions') }}</p>
+          <button class="button button-primary" type="submit" :disabled="busy">
+            {{ t(action === 'recuperar' ? 'recoverPastoral' : 'disablePastoral') }}
+          </button>
+        </form>
+      </section>
+    </template>
 
     <section v-else-if="section === 'infrastructure'" class="info-panel access-card space-y-3">
       <h3 class="text-xl font-semibold">{{ t('infrastructure') }}</h3>

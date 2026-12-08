@@ -6,7 +6,7 @@ project="abonos-smoke-$(openssl rand -hex 6)"
 POSTGRES_ADMIN_PASSWORD="$(openssl rand -hex 32)"
 POSTGRES_APP_PASSWORD="$(openssl rand -hex 32)"
 export POSTGRES_ADMIN_PASSWORD POSTGRES_APP_PASSWORD
-export ABONOS_BIND_ADDRESS=127.0.0.1 ABONOS_PORT=0
+export ABONOS_BIND_ADDRESS=127.0.0.1 ABONOS_PORT=0 EMAIL_PROVIDER=disabled
 
 compose() { docker compose -p "$project" "$@"; }
 cleanup() {
